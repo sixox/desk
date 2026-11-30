@@ -2,6 +2,8 @@ require 'csv'
 require 'json'
 require 'date'
 require 'bigdecimal'
+require 'time'
+require 'zlib'
 
 class CarImportRecord < ApplicationRecord
   class ImportError < StandardError; end
@@ -39,16 +41,128 @@ class CarImportRecord < ApplicationRecord
   has_many :project_swifts, class_name: 'Swift', foreign_key: :car_project_id,
            inverse_of: :car_project, dependent: :restrict_with_error
 
+  # Numeric prefixes control display order, not status meaning.
+  STATUS_PREFIX = /\A(\d+)(?:\s*[-.:_)\]]+\s*|\s+|(?=[[:alpha:]]))/
+  STATUS_COLORS = {
+    'delivered' => '#15976b', 'waiting for pickup' => '#d89b34',
+    'to destination' => '#4672ca', 'docs in process' => '#9373c6',
+    'in khorgos queue' => '#c76b45', 'to sarakhs' => '#168e9d',
+    'customs released' => '#15976b', 'closed' => '#15976b'
+  }.freeze
+  EXTRA_COLORS = %w[#64748b #db7093 #6366f1 #84a52c #d97706 #0891b2 #be185d #7c3aed #475569 #0d9488].freeze
+  FALLBACK_ORDER = ['docs in process', 'waiting for pickup', 'in khorgos queue', 'to sarakhs', 'customs released', 'to destination', 'delivered'].freeze
+
+  def self.status_value(value)
+    value.to_s.strip.presence || 'Unknown'
+  end
+
+  def self.status_name(value)
+    status_value(value).sub(STATUS_PREFIX, '').strip.downcase
+  end
+
+  def self.status_sort_key(value)
+    text = status_value(value)
+    prefix = text.match(STATUS_PREFIX)
+    return [0, prefix[1].to_i, text.downcase] if prefix
+
+    [1, FALLBACK_ORDER.index(status_name(text)) || FALLBACK_ORDER.size, text.downcase]
+  end
+
+  def self.delivered_status?(value)
+    status_name(value) == 'delivered'
+  end
+
+  def self.status_color(value)
+    name = status_name(value)
+    STATUS_COLORS.fetch(name) { EXTRA_COLORS[Zlib.crc32(name) % EXTRA_COLORS.size] }
+  end
+
+  def self.last_import_at(snapshot)
+    value = snapshot.fetch('meta', []).first&.fields&.fetch('imported_at', nil)
+    Time.iso8601(value).in_time_zone if value.present?
+  rescue ArgumentError, TypeError
+    nil
+  end
+
+  def self.identity(value)
+    value.to_s.strip.downcase
+  end
+
+  # Include inactive records so a returning project or PI keeps its original ID.
+  # Never delete keyed records; missing rows are archived.
+  def self.sync_rows!(name, rows)
+    scope = where(dataset: name)
+    existing = scope.to_a.group_by { |record| identity(record.external_key) }
+    if existing.any? { |_, records| records.size > 1 }
+      raise ImportError, "#{name}: ambiguous existing keys; resolve duplicates before importing"
+    end
+    existing.transform_values!(&:first)
+
+    rows.each do |key, values|
+      record = existing.delete(identity(key)) || scope.new(external_key: key)
+
+      # Moving a PI to a different project would move its financial history.
+      if name == 'PIs' && record.persisted? &&
+         identity(record.fields['Project No.']) != identity(values['Project No.']) &&
+         PaymentOrder.exists?(car_pi_id: record.id)
+        raise ImportError, "PI #{key}: project changed while payment orders are attached; review manually"
+      end
+
+      record.assign_attributes(external_key: key, payload: JSON.generate(values), active: true)
+      record.save! if record.new_record? || record.changed?
+    end
+
+    scope.where(id: existing.values.map(&:id), active: true)
+         .update_all(active: false, updated_at: Time.current)
+  end
+
   def self.sync_car_projects!(parsed)
     numbers = %w[PIs Cars].flat_map do |name|
-      parsed.fetch(name).filter_map { |_, fields| fields['Project No.'].presence }
+      parsed.fetch(name).filter_map { |_, values| values['Project No.'].presence }
     end.uniq
-    existing = car_projects.index_by(&:external_key)
-    numbers.each do |number|
-      record = existing.delete(number) || car_projects.new(external_key: number)
-      record.update!(payload: JSON.generate('Project No.' => number), active: true)
+    sync_rows!('CarProjects', numbers.map { |number| [number, { 'Project No.' => number }] })
+  end
+
+  # Use PI quantities, plus vehicle statuses where available. Do not hide a
+  # pending PI just because its text says Done or its Next Step is blank.
+  def self.next_actions(snapshot)
+    pis = snapshot.fetch('PIs', [])
+    cars = snapshot.fetch('Cars', [])
+    pi_groups = pis.group_by { |r| r.fields['Project No.'] }
+    cars_by_pi = cars.group_by { |r| r.fields['PI No.'] }
+    cars_by_project = cars.group_by { |r| r.fields['Project No.'] }
+    projects = snapshot.fetch('CarProjects', []).map(&:external_key)
+    numbers = (projects + pi_groups.keys + cars_by_project.keys).uniq
+
+    numbers.sort_by(&:to_s).reverse.filter_map do |number|
+      records = pi_groups.fetch(number, [])
+      actions = records.filter_map do |pi|
+        f = pi.fields
+        vehicles = cars_by_pi.fetch(pi.external_key, [])
+        planned = f['Cars'].to_i
+        delivered = f['Delivered'].to_i
+        finished = planned.positive? && delivered >= planned &&
+                   vehicles.all? { |v| delivered_status?(v.fields['Status']) }
+        next if finished
+
+        step = f['Next Step'].to_s.strip
+        step = 'No next step recorded' if step.empty?
+        if step.match?(/\Adone\b/i)
+          step = 'Review completion: CSV next step says Done but delivery counts/statuses are incomplete'
+        end
+        [pi.external_key, step]
+      end
+
+      unassigned = cars_by_project.fetch(number, []).select { |v| v.fields['PI No.'].blank? }
+      if unassigned.any? { |v| !delivered_status?(v.fields['Status']) }
+        actions << [nil, 'Review vehicles without a PI']
+      elsif records.empty? && cars_by_project.fetch(number, []).empty?
+        actions << [nil, 'No PI or vehicle records available']
+      end
+      next if actions.empty?
+
+      [number, actions]
     end
-    car_projects.where(id: existing.values.map(&:id)).update_all(active: false, updated_at: Time.current)
   end
 
   def fields
@@ -83,6 +197,10 @@ class CarImportRecord < ApplicationRecord
       error = ->(message) { raise ImportError, "#{name}.csv row #{line}: #{message}" }
       error.call('incorrect column count') unless row.length == expected.length
       values = expected.zip(row).to_h.transform_values { |v| v.nil? || v.strip.empty? ? nil : v }
+      identifier_columns = [KEYS[name], 'Project No.', *LINKS.fetch(name, {}).keys].compact.uniq
+      identifier_columns.each do |column|
+        values[column] = values[column].strip if values[column].is_a?(String)
+      end
       DATES.fetch(name).each do |column|
         v = values[column]
         next unless v
@@ -145,18 +263,9 @@ class CarImportRecord < ApplicationRecord
     transaction do
       meta = lock.find_by!(dataset: 'meta', external_key: 'snapshot')
       parsed.each do |name, rows|
-        scope = where(dataset: name)
-        if KEYS.key?(name)
-          existing = scope.index_by(&:external_key)
-          rows.each do |key, fields|
-            record = existing.delete(key) || scope.new(external_key: key)
-            record.update!(payload: JSON.generate(fields), active: true)
-          end
-          where(id: existing.values.map(&:id)).update_all(active: false, updated_at: Time.current)
-        else
-          scope.delete_all
-          rows.each { |key, fields| scope.create!(external_key: key, payload: JSON.generate(fields), active: true) }
-        end
+        # Events and Incidents have no identity; their row-number slots are
+        # refreshed as a snapshot, without deleting rows. Do not link finance to them.
+        sync_rows!(name, rows)
       end
       sync_car_projects!(parsed)
       meta.update!(payload: JSON.generate({ 'imported_at' => Time.current.iso8601, 'user_id' => user.id, 'counts' => parsed.transform_values(&:size) }))

@@ -1,14 +1,11 @@
 <%
   planned = @project_pis.sum { |r| r.fields['Cars'].to_i }
   total = @vehicles.size
-  statuses = @vehicles.group_by { |r| r.fields['Status'].presence || 'Unknown' }.transform_values(&:size)
-  delivered = statuses.fetch('Delivered', 0)
-  colors = {
-    'Delivered' => '#15976b', 'Waiting for pickup' => '#d89b34',
-    'To destination' => '#4672ca', 'Docs in process' => '#9373c6',
-    'In Khorgos queue' => '#c76b45', 'To Sarakhs' => '#168e9d'
-  }
-  ordered_statuses = colors.keys.select { |s| statuses.key?(s) } + (statuses.keys - colors.keys).sort
+  statuses = @vehicles.group_by { |r| CarImportRecord.status_value(r.fields['Status']) }.transform_values(&:size)
+  delivered = statuses.sum { |status, count| CarImportRecord.delivered_status?(status) ? count : 0 }
+  colors = statuses.keys.to_h { |status| [status, CarImportRecord.status_color(status)] }
+  ordered_statuses = statuses.keys.sort_by { |status| CarImportRecord.status_sort_key(status) }
+  imported_at = CarImportRecord.last_import_at(@snapshot)
   cursor = 0.0
   segments = ordered_statuses.map.with_index do |status, index|
     start = cursor
@@ -17,7 +14,7 @@
     "#{colors.fetch(status, '#8795aa')} #{start.round(4)}% #{finish.round(4)}%"
   end
   chart = segments.empty? ? '#e9edf3' : "conic-gradient(#{segments.join(', ')})"
-  open_incidents = @incidents.count { |r| !r.fields['Status'].to_s.casecmp('Closed').zero? }
+  open_incidents = @incidents.count { |r| CarImportRecord.status_name(r.fields['Status']) != 'closed' }
   active_pos = @payment_orders.reject { |po| po.rejected_at.present? || po.status == 'rejected' }
   paid_pos = active_pos.select { |po| po.status == 'delivered' || po.status == 'wait for delivery' }
   pending_pos = active_pos.select { |po| ['wait for confirm', 'wait for payment'].include?(po.status) }
@@ -29,6 +26,13 @@
 %>
 <div class="carops pb-4">
   <div class="small mb-3"><%= link_to cars_path, class: 'text-secondary' do %><i class="fa-solid fa-arrow-left me-1"></i> Cars<% end %> <span class="text-muted mx-1">/</span> <%= @project_number %></div>
+  <div class="alert alert-warning d-flex align-items-center gap-3 mb-3" role="note">
+    <i class="fa-regular fa-clock fa-lg" aria-hidden="true"></i>
+    <div><div class="small fw-semibold text-uppercase">Last successful CSV update · Not live</div>
+      <strong class="fs-5"><%= imported_at ? imported_at.strftime('%d %b %Y · %H:%M %Z') : 'No successful upload recorded' %></strong>
+      <div class="small">This is the upload time, not a confirmed source-data timestamp.</div>
+    </div>
+  </div>
   <section class="rounded-3 p-3 p-md-4 mb-3 text-white" style="background:linear-gradient(120deg,#1d3046,#2e4f67);box-shadow:0 6px 22px rgba(30,49,70,.15);">
     <div class="d-flex justify-content-between align-items-start gap-3 flex-wrap">
       <div>
@@ -50,7 +54,7 @@
   <div class="row g-3 mb-3">
     <div class="col-xl-5">
       <section class="carops-panel h-100">
-        <div class="carops-heading"><div><div class="carops-kicker">LIVE STATUS</div><h2>Vehicle distribution</h2></div><i class="fa-solid fa-chart-pie carops-blue"></i></div>
+        <div class="carops-heading"><div><div class="carops-kicker">IMPORTED STATUS</div><h2>Vehicle distribution</h2></div><i class="fa-solid fa-chart-pie carops-blue"></i></div>
         <div class="row g-3 align-items-center">
           <div class="col-sm-5"><div class="carops-ring" style="background:<%= chart %>;" role="img" aria-label="<%= total %> imported vehicle records"><div><strong><%= total %></strong><span>Vehicles</span></div></div></div>
           <div class="col-sm-7">

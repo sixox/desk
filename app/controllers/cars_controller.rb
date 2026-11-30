@@ -22,7 +22,8 @@ class CarsController < ApplicationController
     @status = params[:status].to_s.presence
     all_pis = @snapshot.fetch('PIs', [])
     @project_records = @snapshot.fetch('CarProjects', []).index_by(&:external_key)
-    @project_names = @project_records.keys.sort
+    @project_names = @project_records.keys.sort.reverse
+    @archived_projects = CarImportRecord.car_projects.where(active: false).order(external_key: :desc).to_a
     pis = all_pis.select { |r| (!@project || r.fields['Project No.'] == @project) && (!@pi || r.external_key == @pi) }
     pi_keys = pis.map(&:external_key)
     vehicles = @snapshot.fetch('Cars', [])
@@ -62,8 +63,7 @@ class CarsController < ApplicationController
     else
       @columns = COLUMNS.fetch(@tab)
       records = @filtered.fetch(@tab, [])
-      @statuses = records.map { |r| r.fields['Status'].presence || 'Unknown' }.uniq.sort if CarImportRecord::HEADERS.fetch(@tab).include?('Status')
-      records = records.select { |r| (r.fields['Status'].presence || 'Unknown') == @status } if @status
+      records = filter_and_sort_statuses(records)
       records = records.select { |r| r.fields.values.join(' ').downcase.include?(@query.downcase) } if @query.present?
       @records = Kaminari.paginate_array(records).page(params[:page]).per(30)
       if @tab == 'PIs'
@@ -78,7 +78,7 @@ class CarsController < ApplicationController
     @project_number = @car_project.external_key
     @snapshot = CarImportRecord.snapshot
     @project_pis = @snapshot.fetch('PIs', []).select do |record|
-      record.fields['Project No.'] == @project_number
+      CarImportRecord.identity(record.fields['Project No.']) == CarImportRecord.identity(@project_number)
     end
     pi_keys = @project_pis.map(&:external_key).to_set
     @vehicles = @snapshot.fetch('Cars', []).select do |record|
@@ -105,7 +105,7 @@ class CarsController < ApplicationController
 
     # Include archived PIs for payment history, not for current operational counts.
     financial_pi_ids = CarImportRecord.pis.to_a.select do |record|
-      record.fields['Project No.'] == @project_number
+      CarImportRecord.identity(record.fields['Project No.']) == CarImportRecord.identity(@project_number)
     end.map(&:id)
     @payment_orders = visible_payment_orders.where(car_pi_id: financial_pi_ids)
       .includes(:car_pi, :user, :bank).order(created_at: :desc).to_a
@@ -117,8 +117,7 @@ class CarsController < ApplicationController
     @query = params[:search].to_s.strip
     @status = params[:status].to_s.presence
     rows = @datasets.fetch(@tab)
-    @statuses = rows.map { |r| r.fields['Status'].presence || 'Unknown' }.uniq.sort if CarImportRecord::HEADERS.fetch(@tab).include?('Status')
-    rows = rows.select { |r| (r.fields['Status'].presence || 'Unknown') == @status } if @status
+    rows = filter_and_sort_statuses(rows)
     rows = rows.select { |r| r.fields.values.join(' ').downcase.include?(@query.downcase) } if @query.present?
     @records = Kaminari.paginate_array(rows).page(params[:page]).per(25)
   end
@@ -136,6 +135,15 @@ class CarsController < ApplicationController
   end
 
   private
+
+  def filter_and_sort_statuses(rows)
+    return rows unless CarImportRecord::HEADERS.fetch(@tab).include?('Status')
+
+    @statuses = rows.map { |r| CarImportRecord.status_value(r.fields['Status']) }
+                    .uniq.sort_by { |status| CarImportRecord.status_sort_key(status) }
+    rows = rows.select { |r| CarImportRecord.status_value(r.fields['Status']) == @status } if @status
+    rows.sort_by { |r| [CarImportRecord.status_sort_key(r.fields['Status']), r.external_key.to_s] }
+  end
 
   def visible_payment_orders
     cu = current_user

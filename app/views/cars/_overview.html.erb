@@ -1,490 +1,138 @@
 <% if current_user.car_access? %>
-
   <%
     snapshot = local_assigns[:snapshot] || CarImportRecord.snapshot
     compact = local_assigns[:compact]
-
     cars = snapshot.fetch('Cars', [])
     pis = snapshot.fetch('PIs', [])
     trucks = snapshot.fetch('Trucks', [])
     incidents = snapshot.fetch('Incidents', [])
-
-    counts = cars.group_by do |record|
-      status = record.fields['Status'].to_s.strip
-
-      status.casecmp('Delivered').zero? ?
-        'Delivered' :
-        status.presence || 'Unknown'
-    end.transform_values(&:size)
-
+    counts = cars.group_by { |r| CarImportRecord.status_value(r.fields['Status']) }.transform_values(&:size)
     total = cars.size
-    delivered = counts.fetch('Delivered', 0)
-
-    opened = incidents.count do |record|
-      !record.fields['Status'].to_s.casecmp('Closed').zero?
-    end
-
-    colors = {
-      'Delivered'          => '#15976b',
-      'Waiting for pickup' => '#d89b34',
-      'To destination'     => '#4672ca',
-      'Docs in process'    => '#9373c6',
-      'In Khorgos queue'   => '#c76b45',
-      'To Sarakhs'         => '#168e9d'
-    }
-
-    extra_colors = [
-      '#64748b',
-      '#db7093',
-      '#6366f1',
-      '#84a52c',
-      '#d97706',
-      '#0891b2',
-      '#be185d',
-      '#7c3aed',
-      '#475569',
-      '#0d9488'
-    ]
-
-    preferred_order = [
-      'Waiting for pickup',
-      'To destination',
-      'Docs in process',
-      'In Khorgos queue',
-      'To Sarakhs'
-    ]
-
-    # Include every status except Delivered.
-
-    outstanding_counts = counts.reject do |status, _|
-      status == 'Delivered'
-    end
-
-    additional_statuses =
-      (outstanding_counts.keys - preferred_order).sort_by do |status|
-        [-outstanding_counts.fetch(status, 0), status]
-      end
-
-    outstanding_statuses =
-      preferred_order.select do |status|
-        outstanding_counts.key?(status)
-      end + additional_statuses
-
-    additional_statuses.sort.each_with_index do |status, index|
-      colors[status] = extra_colors[index % extra_colors.size]
-    end
-
-    ordered_statuses =
-      (counts.key?('Delivered') ? ['Delivered'] : []) +
-      outstanding_statuses
-
+    delivered = counts.sum { |status, n| CarImportRecord.delivered_status?(status) ? n : 0 }
+    outstanding_counts = counts.reject { |status, _| CarImportRecord.delivered_status?(status) }
     outstanding_total = outstanding_counts.values.sum
-
-    gradient_segments = []
-    cumulative = 0.0
-
-    if outstanding_total.positive?
-
-      outstanding_statuses.each_with_index do |status, index|
-
-        quantity = outstanding_counts.fetch(status, 0)
-
-        start_percent = cumulative
-
-        cumulative += quantity * 100.0 / outstanding_total
-
-        end_percent =
-          if index == outstanding_statuses.size - 1
-            100.0
-          else
-            [cumulative, 100.0].min
-          end
-
-        gradient_segments << [
-          colors.fetch(status, '#8695ad'),
-          "#{start_percent.round(4)}%",
-          "#{end_percent.round(4)}%"
-        ].join(' ')
-
-      end
-
+    ordered_statuses = counts.keys.sort_by { |status| CarImportRecord.status_sort_key(status) }
+    outstanding_statuses = ordered_statuses.reject { |status| CarImportRecord.delivered_status?(status) }
+    opened = incidents.count { |r| CarImportRecord.status_name(r.fields['Status']) != 'closed' }
+    truck_counts = trucks.group_by { |r| CarImportRecord.status_value(r.fields['Status']) }.transform_values(&:size)
+    imported_at = CarImportRecord.last_import_at(snapshot)
+    actions = CarImportRecord.next_actions(snapshot)
+    projects = snapshot.fetch('CarProjects', []).index_by(&:external_key)
+    cursor = 0.0
+    segments = outstanding_statuses.map.with_index do |status, index|
+      start = cursor
+      cursor += outstanding_counts.fetch(status) * 100.0 / outstanding_total
+      finish = index == outstanding_statuses.size - 1 ? 100.0 : cursor
+      "#{CarImportRecord.status_color(status)} #{start.round(4)}% #{finish.round(4)}%"
     end
-
-    chart_background =
-      if gradient_segments.any?
-        "conic-gradient(#{gradient_segments.join(', ')})"
-      else
-        '#e9edf3'
-      end
-
-    meta = snapshot.fetch('meta', []).first&.fields || {}
+    chart_background = segments.empty? ? '#e9edf3' : "conic-gradient(#{segments.join(', ')})"
   %>
 
-
   <section class="carops mb-3">
-
     <div class="carops-panel">
-
-
-      <!-- HEADER -->
-
       <header class="carops-heading">
-
         <div>
-
-          <div class="carops-kicker">
-            AUTOMOTIVE · OPERATIONS
-          </div>
-
+          <div class="carops-kicker">AUTOMOTIVE · OPERATIONS</div>
           <h2>Vehicle operations</h2>
-
-          <small>
-
-            <%= meta['imported_at'] ?
-              "Last import #{Time.iso8601(meta['imported_at']).in_time_zone.strftime('%d %b %Y, %H:%M')}" :
-              'No CSV snapshot imported' %>
-
-          </small>
-
         </div>
-
         <%= link_to cars_path, class: 'carops-button' do %>
-
-          <i class="fa-solid fa-car-side"></i>
-
-          Open Cars
-
+          <i class="fa-solid fa-car-side"></i> Open Cars
         <% end %>
-
       </header>
 
-
-      <!-- KEY PERFORMANCE INDICATORS -->
+      <div class="alert alert-warning d-flex align-items-center gap-3 mb-3" role="note">
+        <i class="fa-regular fa-clock fa-lg" aria-hidden="true"></i>
+        <div>
+          <div class="small fw-semibold text-uppercase">Last successful CSV update · Not live</div>
+          <strong class="fs-5"><%= imported_at ? imported_at.strftime('%d %b %Y · %H:%M %Z') : 'No successful upload recorded' %></strong>
+          <div class="small">This is the upload time, not a confirmed source-data timestamp.</div>
+        </div>
+      </div>
 
       <div class="carops-kpis">
-
         <% [
           ['Vehicles', total, 'fa-car-side', 'blue'],
           ['Delivered', delivered, 'fa-circle-check', 'green'],
           ['Outstanding', outstanding_total, 'fa-truck-fast', 'amber'],
           ['Trucks', trucks.size, 'fa-truck', 'blue'],
-          [
-            'Projects',
-            pis.map { |r| r.fields['Project No.'] }.compact.uniq.size,
-            'fa-layer-group',
-            'blue'
-          ],
+          ['Projects', projects.size, 'fa-layer-group', 'blue'],
           ['Open incidents', opened, 'fa-triangle-exclamation', 'red']
         ].each do |label, value, icon, tone| %>
-
           <div class="carops-kpi">
-
             <i class="fa-solid <%= icon %> carops-<%= tone %>"></i>
-
             <strong><%= number_with_delimiter(value) %></strong>
-
             <span><%= label %></span>
-
           </div>
-
         <% end %>
-
       </div>
-
 
       <% unless compact %>
-
         <div class="carops-charts">
-
-
-          <!-- OUTSTANDING VEHICLES DOUGHNUT CHART -->
-
           <div class="carops-chart">
-
             <h3>Outstanding vehicles</h3>
-
-            <div class="carops-ring"
-                 role="img"
-                 aria-label="<%= outstanding_total %> outstanding vehicles"
-                 style="background: <%= chart_background %>;">
-
-              <div>
-
-                <strong>
-                  <%= number_with_delimiter(outstanding_total) %>
-                </strong>
-
-                <span>Outstanding</span>
-
-              </div>
-
+            <div class="carops-ring" role="img" aria-label="<%= outstanding_total %> outstanding vehicles" style="background:<%= chart_background %>;">
+              <div><strong><%= number_with_delimiter(outstanding_total) %></strong><span>Outstanding</span></div>
             </div>
-
-
-            <!-- CHART LEGEND -->
-
             <div class="mt-3">
-
               <% outstanding_statuses.each do |status| %>
-
-                <%
-                  quantity = outstanding_counts.fetch(status, 0)
-
-                  percentage =
-                    if outstanding_total.positive?
-                      (quantity * 100.0 / outstanding_total).round(1)
-                    else
-                      0.0
-                    end
-
-                  color = colors.fetch(status, '#8695ad')
-                %>
-
-                <%= link_to cars_path(
-                  tab: 'Cars',
-                  status: status
-                ), class: 'carops-bar-link' do %>
-
+                <% quantity = outstanding_counts.fetch(status); color = CarImportRecord.status_color(status) %>
+                <%= link_to cars_path(tab: 'Cars', status: status), class: 'carops-bar-link' do %>
                   <div class="d-flex align-items-center gap-2">
-
-                    <span style="
-                      width: 9px;
-                      height: 9px;
-                      border-radius: 3px;
-                      flex-shrink: 0;
-                      background: <%= color %>;
-                    "></span>
-
-                    <span class="flex-grow-1"
-                          style="
-                            font-size: 11px;
-                            color: var(--co-muted);
-                            line-height: 1.5;
-                          ">
-
-                      <%= status %>
-
-                    </span>
-
-                    <span style="
-                      font-size: 11px;
-                      color: var(--co-muted);
-                    ">
-
-                      <%= number_with_delimiter(quantity) %>
-
-                    </span>
-
-                    <strong style="
-                      min-width: 42px;
-                      text-align: right;
-                      font-size: 12px;
-                      font-variant-numeric: tabular-nums;
-                      color: <%= color %>;
-                    ">
-
-                      <%= format('%.1f', percentage) %>%
-
-                    </strong>
-
+                    <span style="width:9px;height:9px;border-radius:3px;flex-shrink:0;background:<%= color %>;"></span>
+                    <span class="flex-grow-1" style="font-size:11px;color:var(--co-muted);"><%= status %></span>
+                    <span style="font-size:11px;color:var(--co-muted);"><%= number_with_delimiter(quantity) %></span>
+                    <strong style="min-width:42px;text-align:right;font-size:12px;color:<%= color %>;"><%= format('%.1f', quantity * 100.0 / outstanding_total) %>%</strong>
                   </div>
-
                 <% end %>
-
               <% end %>
-
             </div>
-
-
             <% if outstanding_total.zero? %>
+              <div class="text-center small text-muted mt-2"><%= total.positive? ? 'All vehicles delivered' : 'No vehicle data available' %></div>
+            <% end %>
+          </div>
 
-              <div class="text-center small text-muted mt-2">
-
-                <% if total.positive? %>
-
-                  <i class="fa-solid fa-circle-check text-success me-1"></i>
-
-                  All vehicles delivered
-
-                <% else %>
-
-                  No vehicle data available
-
+          <% [ ['Vehicle status', 'Cars', counts, ordered_statuses, total], ['Truck status', 'Trucks', truck_counts, truck_counts.keys.sort_by { |status| CarImportRecord.status_sort_key(status) }, trucks.size] ].each do |title, tab, distribution, order, denominator| %>
+            <div class="carops-chart">
+              <h3><%= title %></h3>
+              <% order.each do |status| %>
+                <% quantity = distribution.fetch(status) %>
+                <%= link_to cars_path(tab: tab, status: status), class: 'carops-bar-link' do %>
+                  <div class="carops-bar-label"><span><%= status %></span><strong><%= number_with_delimiter(quantity) %></strong></div>
+                  <div class="carops-track"><div style="width:<%= (quantity * 100.0 / denominator).round(2) %>%;background:<%= CarImportRecord.status_color(status) %>;"></div></div>
                 <% end %>
-
-              </div>
-
-            <% end %>
-
-          </div>
-
-
-          <!-- VEHICLE STATUS -->
-
-          <div class="carops-chart">
-
-            <h3>Vehicle status</h3>
-
-            <% ordered_statuses.each do |status| %>
-
-              <%
-                quantity = counts.fetch(status, 0)
-
-                percentage =
-                  if total.positive?
-                    (quantity * 100.0 / total).round(2)
-                  else
-                    0
-                  end
-              %>
-
-              <%= link_to cars_path(
-                tab: 'Cars',
-                status: status
-              ), class: 'carops-bar-link' do %>
-
-                <div class="carops-bar-label">
-
-                  <span><%= status %></span>
-
-                  <strong>
-                    <%= number_with_delimiter(quantity) %>
-                  </strong>
-
-                </div>
-
-                <div class="carops-track">
-
-                  <div style="
-                    width: <%= percentage %>%;
-                    background: <%= colors.fetch(status, '#8695ad') %>;
-                  "></div>
-
-                </div>
-
               <% end %>
-
-            <% end %>
-
-            <% if counts.empty? %>
-
-              <small class="text-muted">
-                No vehicle data available.
-              </small>
-
-            <% end %>
-
-          </div>
-
-
-          <!-- TRUCK STATUS -->
-
-          <div class="carops-chart">
-
-            <h3>Truck status</h3>
-
-            <% trucks.group_by { |record|
-              record.fields['Status'].presence || 'Unknown'
-            }.sort_by { |_, rows|
-              -rows.size
-            }.each do |status, rows| %>
-
-              <%= link_to cars_path(
-                tab: 'Trucks',
-                status: status
-              ), class: 'carops-bar-link' do %>
-
-                <div class="carops-bar-label">
-
-                  <span><%= status %></span>
-
-                  <strong><%= rows.size %></strong>
-
-                </div>
-
-                <div class="carops-track">
-
-                  <div style="
-                    width: <%= (rows.size * 100.0 / trucks.size).round(2) %>%;
-                    background: #5680c5;
-                  "></div>
-
-                </div>
-
-              <% end %>
-
-            <% end %>
-
-            <% if trucks.empty? %>
-
-              <small class="text-muted">
-                No truck data available.
-              </small>
-
-            <% end %>
-
-          </div>
-
+              <% if order.empty? %><small class="text-muted">No data available.</small><% end %>
+            </div>
+          <% end %>
         </div>
-
       <% end %>
 
-
-      <!-- NEXT ACTIONS -->
-
       <div class="carops-followups">
-
-        <h3>Next actions</h3>
-
-        <%
-          actionable = pis.reject do |record|
-            record.fields['Next Step'].blank? ||
-              record.fields['Next Step'].to_s.start_with?('Done')
-          end
-        %>
-
-        <% actionable.first(5).each do |record| %>
-
-          <%= link_to cars_path(
-            project: record.fields['Project No.'],
-            pi: record.external_key,
-            tab: 'PIs'
-          ), class: 'carops-followup' do %>
-
-            <strong>
-              <%= record.fields['Project No.'] %>
-            </strong>
-
-            <span>
-              <%= record.fields['Next Step'] %>
-            </span>
-
-            <i class="fa-solid fa-arrow-right"></i>
-
-          <% end %>
-
+        <h3>Next actions <small class="text-muted">(<%= actions.size %> unfinished projects)</small></h3>
+        <% actions.each do |number, steps| %>
+          <% project = projects[number] %>
+          <% path = project ? car_path(project) : cars_path(tab: 'PIs', project: number) %>
+          <article class="border rounded-3 p-3 mb-2">
+            <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+              <%= link_to(number.presence || 'Unassigned', path, class: 'fw-semibold') %>
+              <%= link_to path, class: 'small text-secondary' do %>Project <i class="fa-solid fa-arrow-up-right-from-square"></i><% end %>
+            </div>
+            <% steps.each do |pi, step| %>
+              <div class="d-flex align-items-start gap-2 small py-1">
+                <i class="fa-solid fa-bolt carops-amber mt-1" aria-hidden="true"></i>
+                <div class="flex-grow-1">
+                  <% if pi.present? %><%= link_to pi, cars_path(tab: 'PIs', project: number, pi: pi), class: 'd-block text-muted' %><% end %>
+                  <span><%= step %></span>
+                </div>
+              </div>
+            <% end %>
+          </article>
         <% end %>
-
-        <% if actionable.empty? %>
-
-          <small class="text-muted">
-            No next actions recorded.
-          </small>
-
-        <% end %>
-
+        <% if actions.empty? %><small class="text-muted">No unfinished projects recorded.</small><% end %>
         <% if current_user.id == 15 %>
-
-          <%= link_to 'Need My Confirmation →',
-            confirmable_payment_orders_path,
-            class: 'carops-button mt-2' %>
-
+          <%= link_to 'Need My Confirmation →', confirmable_payment_orders_path, class: 'carops-button mt-2' %>
         <% end %>
-
       </div>
-
     </div>
-
   </section>
-
 <% end %>
