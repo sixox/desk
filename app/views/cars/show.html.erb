@@ -26,13 +26,7 @@ suppliers = @project_pis.filter_map { |r| r.fields['Supplier'].presence }.uniq
 %>
 <div class="carops pb-4">
   <div class="small mb-3"><%= link_to cars_path, class: 'text-secondary' do %><i class="fa-solid fa-arrow-left me-1"></i> Cars<% end %> <span class="text-muted mx-1">/</span> <%= @project_number %></div>
-  <div class="alert alert-warning d-flex align-items-center gap-3 mb-3" role="note">
-    <i class="fa-regular fa-clock fa-lg" aria-hidden="true"></i>
-    <div><div class="small fw-semibold text-uppercase">Last successful CSV update · Not live</div>
-    <strong class="fs-5"><%= imported_at ? imported_at.strftime('%d %b %Y · %H:%M %Z') : 'No successful upload recorded' %></strong>
-    <div class="small">This is the upload time, not a confirmed source-data timestamp.</div>
-  </div>
-</div>
+  
 <section class="rounded-3 p-3 p-md-4 mb-3 text-white" style="background:linear-gradient(120deg,#1d3046,#2e4f67);box-shadow:0 6px 22px rgba(30,49,70,.15);">
   <div class="d-flex justify-content-between align-items-start gap-3 flex-wrap">
     <div>
