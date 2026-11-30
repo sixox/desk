@@ -1,21 +1,78 @@
 <div class="carops">
+
   <header class="carops-heading carops-page-header">
-    <div><div class="carops-kicker">BUSINESS / CARS</div><h1>Vehicle Import</h1><p>Projects, procurement, transport and delivery in one workspace.</p></div>
-    <a href="#carops-upload" class="carops-button"><i class="fa-solid fa-cloud-arrow-up"></i> Update data</a>
-  </header>
-  <details id="carops-upload" class="carops-panel carops-upload mb-3">
-    <summary>Upload complete CSV snapshot</summary>
-    <p>Choose all six files. Existing records are updated in place; missing records are archived. Payment order and SWIFT links are retained. All files must have the original headers.</p>
-    <%= form_with url: import_cars_path, method: :post, multipart: true, data: {turbo: false} do %>
-      <div class="carops-upload-grid">
-        <% CarImportRecord::HEADERS.each_key do |name| %>
-          <label><strong><%= name %>.csv</strong><%= file_field_tag "files[#{name}]", accept: '.csv,text/csv', required: true, class: 'form-control' %></label>
-        <% end %>
-      </div>
-      <label class="d-flex align-items-center gap-2 my-3"><input type="checkbox" required> I confirm these are complete exports.</label>
-      <%= submit_tag 'Validate & update all data', class: 'carops-button' %>
+
+    <div>
+      <div class="carops-kicker">BUSINESS / CARS</div>
+      <h1>Vehicle Import</h1>
+      <p>Projects, procurement, transport and delivery in one workspace.</p>
+    </div>
+
+    <% if current_user.id == 31 %>
+
+      <a href="#carops-upload" class="carops-button">
+        <i class="fa-solid fa-cloud-arrow-up"></i>
+        Update data
+      </a>
+
     <% end %>
-  </details>
+
+  </header>
+
+
+  <% if current_user.id == 31 %>
+
+    <details id="carops-upload"
+             class="carops-panel carops-upload mb-3">
+
+      <summary>Upload complete CSV snapshot</summary>
+
+      <p>
+        Choose all six files. Existing records are updated in place;
+        missing records are archived. Payment order and SWIFT
+        links are retained.
+      </p>
+
+      <%= form_with url: import_cars_path,
+                    method: :post,
+                    multipart: true,
+                    data: { turbo: false } do %>
+
+        <div class="carops-upload-grid">
+
+          <% CarImportRecord::HEADERS.each_key do |name| %>
+
+            <label>
+
+              <strong><%= name %>.csv</strong>
+
+              <%= file_field_tag "files[#{name}]",
+                accept: '.csv,text/csv',
+                required: true,
+                class: 'form-control' %>
+
+            </label>
+
+          <% end %>
+
+        </div>
+
+        <label class="d-flex align-items-center gap-2 my-3">
+
+          <input type="checkbox" required>
+
+          I confirm these are complete exports.
+
+        </label>
+
+        <%= submit_tag 'Validate & update all data',
+          class: 'carops-button' %>
+
+      <% end %>
+
+    </details>
+
+  <% end %>
   <%= render 'cars/overview', snapshot: @snapshot, compact: false %>
   <section class="carops-panel">
     <nav class="carops-tabs" aria-label="Cars datasets">

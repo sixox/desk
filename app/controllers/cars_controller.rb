@@ -3,6 +3,7 @@ require "set"
 class CarsController < ApplicationController
   before_action :authenticate_user!
   before_action :require_car_access
+  before_action :require_import_access, only: [:import]
 
   COLUMNS = {
     'PIs' => ['Project No.', 'PI No.', 'Owner', 'Supplier', 'Cars', 'Delivered', 'Next Step'],
@@ -162,5 +163,9 @@ class CarsController < ApplicationController
 
   def require_car_access
     head :forbidden unless current_user.car_access?
+  end
+
+  def require_import_access
+    head :forbidden unless current_user.id == 31
   end
 end

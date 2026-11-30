@@ -33,21 +33,23 @@ chart_background = segments.empty? ? '#e9edf3' : "conic-gradient(#{segments.join
     <header class="carops-heading">
       <div>
         <div class="carops-kicker">AUTOMOTIVE · OPERATIONS</div>
-        <h2>Vehicle operations</h2>
+        <h2>
+  Vehicle operations
+
+  <span style="font-size:12px;font-weight:400;color:#dc3545;letter-spacing:0;margin-left:8px;"
+        title="<%= imported_at ? imported_at.strftime('%d %b %Y, %H:%M %Z') : 'No upload recorded' %>">
+
+    <%= imported_at ? "Updated #{time_ago_in_words(imported_at)} ago" : 'Not updated' %>
+
+  </span>
+</h2>
       </div>
       <%= link_to cars_path, class: 'carops-button' do %>
       <i class="fa-solid fa-car-side"></i> Open Cars
       <% end %>
     </header>
 
-    <div class="alert alert-warning d-flex align-items-center gap-3 mb-3" role="note">
-      <i class="fa-regular fa-clock fa-lg" aria-hidden="true"></i>
-      <div>
-        <div class="small fw-semibold text-uppercase">Last successful CSV update · Not live</div>
-        <strong class="fs-5"><%= imported_at ? imported_at.strftime('%d %b %Y · %H:%M %Z') : 'No successful upload recorded' %></strong>
-        <div class="small">This is the upload time, not a confirmed source-data timestamp.</div>
-      </div>
-    </div>
+   
 
     <div class="carops-kpis">
       <% [
