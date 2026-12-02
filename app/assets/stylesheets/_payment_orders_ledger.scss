@@ -246,6 +246,37 @@
   font-size: 11px;
 }
 
+/* Paid date below payment status */
+
+.po-ledger__status--with-date {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+}
+
+.po-ledger__status-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.po-ledger__status-label > i {
+  flex-shrink: 0;
+  font-size: 11px;
+}
+
+.po-ledger__paid-date {
+  display: block;
+  padding-left: 16px;
+  font-size: 9px;
+  font-weight: 400;
+  line-height: 1.2;
+  color: #64748b;
+  white-space: nowrap;
+}
+
 .po-ledger__status--done {
   color: #16834f;
 }

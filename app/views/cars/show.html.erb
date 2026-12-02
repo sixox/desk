@@ -151,7 +151,13 @@ suppliers = @project_pis.filter_map { |r| r.fields['Supplier'].presence }.uniq
 <section class="carops-panel mb-3" id="project-payments">
   <header class="carops-heading"><div><div class="carops-kicker">OUTGOING PAYMENTS</div><h2>Payment orders <small class="text-muted">(<%= @payment_orders.size %>)</small></h2><small>Orders associated with every PI of this project, including archived PIs. Your existing access rules apply.</small></div><i class="fa-solid fa-file-invoice-dollar carops-blue"></i></header>
   <div class="carops-table-wrap"><table class="carops-table">
-    <thead><tr><% ['PO','PI','Amount','Requester / Receiver','Status','Hamed','Details'].each do |h| %><th scope="col"><%= h %></th><% end %></tr></thead>
+    <thead>
+  <tr>
+    <% ['PO','PI','Amount','Requester / Receiver','Status','Paid at','Details'].each do |h| %>
+      <th scope="col"><%= h %></th>
+    <% end %>
+  </tr>
+</thead>
     <tbody>
       <% @payment_orders.each do |po| %>
       <% rejected = po.rejected_at.present? || po.status == 'rejected'; color = rejected ? '#c12d40' : {'wait for confirm'=>'#e3a02c','wait for payment'=>'#3678df','wait for delivery'=>'#22a06b','delivered'=>'#16834f'}.fetch(po.status,'#94a3b8'); label = rejected ? 'Rejected' : {'wait for confirm'=>'Wait confirm','wait for payment'=>'Wait payment','wait for delivery'=>'Paid · Wait delivery','delivered'=>'Delivered'}.fetch(po.status,po.status.to_s) %>
@@ -161,7 +167,22 @@ suppliers = @project_pis.filter_map { |r| r.fields['Supplier'].presence }.uniq
         <td class="text-nowrap fw-bold"><%= number_with_delimiter(po.amount) %> <small><%= po.currency.to_s.upcase %></small></td>
         <td><strong><%= po.user&.name || '—' %></strong><div class="small text-muted"><%= po.receiver.presence || '—' %></div></td>
         <td><strong style="color:<%= color %>;"><%= label %></strong><% if rejected %><div class="small"><%= po.reject_by.presence || 'Unknown' %> · <%= po.rejected_at&.strftime('%d %b %y, %H:%M') %></div><% end %></td>
-        <td><% if po.hamed_confirm? %><span class="text-success small"><i class="fa-solid fa-check-double"></i> <%= po.hamed_confirmed_at&.strftime('%d %b %y') || 'Confirmed' %></span><% elsif po.hamed_confirmable_by?(current_user) %><%= link_to 'Hamed Confirm', hamed_confirm_payment_order_path(po), data: {turbo_method: :patch, turbo_confirm: 'Save Hamed confirmation?'}, class: 'btn btn-sm btn-outline-success' %><% else %>—<% end %></td>
+        <td class="text-nowrap">
+
+  <% if po.paid_at.present? %>
+
+    <span class="text-success small">
+      <i class="fa-solid fa-calendar-check me-1"></i>
+      <%= po.paid_at.strftime('%d %b %Y') %>
+    </span>
+
+  <% else %>
+
+    <span class="text-muted small">—</span>
+
+  <% end %>
+
+</td>
         <td><% if po.details.present? %><details><summary>View note</summary><div class="small text-break"><%= po.details %></div></details><% end %><%= link_to 'Open order', payment_order_path(po), class: 'small' %></td>
       </tr>
       <% end %>

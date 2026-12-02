@@ -300,19 +300,44 @@
       <div class="po-ledger__workflow"
            aria-label="Payment order status">
 
-        <% workflow.each do |stage| %>
+<% workflow.each do |stage| %>
 
-          <span class="po-ledger__status
-                       po-ledger__status--<%= stage[:state] %>"
-                title="<%= stage[:name] %>">
+  <% paid_date_visible =
+    stage[:name] == "Payment" &&
+    stage[:state] == "done" &&
+    po.paid_at.present?
+  %>
 
-            <i class="<%= icons.fetch(stage[:state]) %>"></i>
+  <span class="po-ledger__status
+               po-ledger__status--<%= stage[:state] %>
+               <%= 'po-ledger__status--with-date' if paid_date_visible %>"
+        title="<%= stage[:name] %>">
 
-            <%= stage[:label] %>
+    <% if paid_date_visible %>
 
-          </span>
+      <span class="po-ledger__status-label">
 
-        <% end %>
+        <i class="<%= icons.fetch(stage[:state]) %>"></i>
+
+        <%= stage[:label] %>
+
+      </span>
+
+      <small class="po-ledger__paid-date">
+        <%= po.paid_at.strftime('%d %b %y') %>
+      </small>
+
+    <% else %>
+
+      <i class="<%= icons.fetch(stage[:state]) %>"></i>
+
+      <%= stage[:label] %>
+
+    <% end %>
+
+  </span>
+
+<% end %>
 
       </div>
 
