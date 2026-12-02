@@ -1,208 +1,76 @@
-<div class="col-lg-10 mx-auto mt-5">
-
-
-
-	<div class="card mb-5">
-		<div class="card-body">
-			<div class="d-flex justify-content-between align-items-center">
-				<h5 class="card-title text-center mb-0">Purchase Invoices (PIs)</h5>
-				<% if user_signed_in? && current_user.sales? %>
-				
-				<span>
-					<%= link_to "New PI", new_temp_pis_path, data: { controller: "bs-modal-form" }, class: "btn btn-info" %>
-				</span>
-
-				<% end %>
-
-			</div>
-		</div>
-	</div>
-	<% if @pis_without_project.present? %>
-	<row class="m-2">
-		<h4>PIs without Project</h4>
-		<hr>
-		<div class="col-sm">
-			<table class="table">
-				<thead>
-					<tr>
-						<th scope="col" class="col-sm-1">#</th>
-
-						<th scope="col" class="col-sm-2">Customer</th>
-						<th scope="col" class="col-sm-1">Product</th>
-						<th scope="col" class="col-sm-2">Packing</th>
-						<th scope="col" class="col-sm-2">Unit price</th>
-						<th scope="col" class="col-sm-2">Quantity</th>
-
-						<th scope="col" class="col-sm-2">Total Price</th>
-						<th scope="col" class="col-sm-1">Currency</th>
-						<th scope="col" class="col-sm-1">Term</th>
-						<th scope="col" class="col-sm-1">POD</th>
-						<th scope="col" class="col-sm-5">Issue Date</th>
-						<th scope="col" class="col-sm-2">File</th>
-
-
-						<th scope="col" style="text-align: right;" class="col-sm-4 text-right">Actions</th>
-
-					</tr>
-				</thead>
-				<tbody>
-					<% @pis_without_project.order(created_at: :desc).each do |pi| %>
-					<% row_class = if pi.confirmed
-						'table-success'
-					elsif pi.rejected
-						'table-danger'
-					else
-						'table-warning'
-						end %>
-						<tr class="<%= row_class %>" style="font-size: 12px;">
-							<th scope="row"><%= pi.number %></th>
-							<td class="fw-bold"><%= pi.customer.nickname %></td>
-							<td class="fw-bold"><%= pi.product %></td>
-							<td><%= pi.packing_type %></td>
-							<td><%= pi.unit_price %></td>
-							<td><%= pi.quantity.to_i %></td>
-							<td><%= pi.total_price %></td>
-							<td><%= pi.currency %></td>
-							<td><%= pi.incoterm %></td>
-							<td><%= pi.pod %></td>
-							<td><%= pi.issue_date&.strftime('%B/%e') %></td>
-							<td>
-								<% if pi.generated_document.present? %>
-								<%= link_to 'PI', url_for(pi.generated_document.file), target: '_blank' %>
-								<% end %>
-							</td>
-							<td style="text-align: right;">
-								<% if user_signed_in? && current_user.sales? %>
-								<span>
-									<%= link_to create_document_form_pi_path(pi), data: { controller: "bs-modal-form" } do %>
-									<i class="bi bi-filetype-docx" style="color: green; font-size: 15px;"></i>
-									<% end %>
-
-									
-									<% if pi.confirmed %>
-									<%= link_to assign_project_pi_path(pi), data: { controller: "bs-modal-form" } do %>
-									<i class="bi bi-window-plus" style="color: blue; font-size: 15px;"></i>
-									<% end %>
-									<% else %>
-									<%= link_to update_temp_form_pi_path(pi), data: { controller: "bs-modal-form" } do %>
-									<i class="bi bi-pencil-fill" style="color: blueviolet; font-size: 15px;"></i>
-									<% end %>
-									<% end %>
-								</span>
-								<% end %>
-							</td>
-						</tr>
-						<% end %>
-					</tbody>
-
-				</table>
-
-			</div>
-		</row>
-		<% end %>
-		<div class="row align-items-center">
-			<div class="col-auto">
-				<h4>PIs</h4>
-			</div>
-			<div class="col"></div>
-			<div class="col-auto">
-				<%= form_with(url: pis_path, method: :get, local: true, class: "d-flex align-items-center justify-content-end") do |form| %>
-				<div class="form-group mb-0">
-					<label for="sort_by" class="me-2 mb-0">Sort by:</label>
-					<%= select_tag :sort_by, options_for_select({
-						'Project' => 'project_number_desc',
-						'PI Number' => 'pi_number',
-						'Date' => 'pi_updated_at'
-					}, selected: @sort_by), onchange: 'this.form.submit();', class: 'form-select form-select-sm' %>
-				</div>
-				<% end %>
-			</div>
-		</div>
-		<hr>
-		<div class="col-sm">
-			<table class="table">
-				<thead>
-					<tr>
-						<th scope="col" class="col-sm-3">#</th>
-						<th scope="col" class="col-sm-2">Project</th>
-
-						<th scope="col" class="col-sm-2">Customer</th>
-						<th scope="col" class="col-sm-2">Product</th>
-						<th scope="col" class="col-sm-2">Packing</th>
-						<th scope="col" class="col-sm-2">Unit price</th>
-						<th scope="col" class="col-sm-2">Quantity</th>
-
-						<th scope="col" class="col-sm-2">Total Price</th>
-						<th scope="col" class="col-sm-2">Currency</th>
-						<th scope="col" class="col-sm-2">Term</th>
-						<th scope="col" class="col-sm-2">POD</th>
-						<th scope="col" class="col-sm-2">Issue Date</th>
-
-						<th scope="col" class="col-sm-2">File</th>
-						<th scope="col" style="text-align: right;" class="col-sm-4 text-right">Actions</th>
-
-					</tr>
-				</thead>
-				<tbody>
-					<% @pis_with_project.order(created_at: :desc).each do |pi| %>
-					<tr style="font-size: 12px;">
-						<th scope="row">
-							<%= pi.number %>
-						</th>
-						<td><%= link_to pi.project.number, project_path(pi.project) %></td>
-						<td class="fw-bold"><%= pi.customer.nickname %></td>
-						<td class="fw-bold"><%= pi.product %></td>
-						<td><%= pi.packing_type %></td>
-
-						<td><%= pi.unit_price %></td>
-						<td><%= pi.quantity.to_i %></td>
-						<td><%= pi.total_price %></td>
-						<td><%= pi.currency %>
-						</td>
-						<td><%= pi.incoterm %></td>
-
-						<td><%= pi.pod %></td>
-						<td><%= pi.issue_date&.strftime('%B/%e') %>
-
-						</td>
-
-						<td><% if pi.generated_document.present?%>
-							<%= link_to 'PI', url_for(pi.generated_document.file), target: '_blank' %>
-							<% end %></td>
-							<td style="text-align: right;">
-								<% if user_signed_in? && current_user.sales? %>
-
-								<span>
-									<%= link_to create_document_form_pi_path(pi), data: { controller: "bs-modal-form" } do %>
-									<i class="bi bi-filetype-docx" style="color: green; font-size: 15px;"></i>
-									<% end %>
-									<% if current_user.admin? %>
-									<%= link_to update_temp_form_pi_path(pi), data: { controller: "bs-modal-form" } do %>
-									<i class="bi bi-pencil-fill" style="color: blueviolet; font-size: 15px;"></i>
-									<% end %>
-									<% end %>
-
-
-								</span>
-
-								<% end %>
-
-
-							</td>
-						</tr>
-						<% end %>
-					</tbody>
-				</table>
-
-			</div>
-		</row>
-		<div class="row mt-3">
-			<div class="col-sm">
-				<nav aria-label="Page navigation">
-					<ul class="pagination justify-content-center">
-						<%= paginate @pis_with_project, remote: true %>
-					</ul>
-				</nav>
-			</div>
-		</div>
-	</div>
+<% sales = user_signed_in? && current_user.sales? %>
+<div class="container-fluid py-3">
+  <header class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+    <div>
+      <small class="text-body-secondary text-uppercase">Sales / Commercial</small>
+      <h1 class="h3 mb-1">Proforma Invoices</h1>
+      <small class="text-body-secondary">Commercial agreements and approvals</small>
+    </div>
+    <% if sales %>
+      <%= link_to new_temp_pis_path, data: {controller: 'bs-modal-form'}, class: 'btn btn-primary' do %>
+        <i class="fa-solid fa-plus me-1"></i> New PI
+      <% end %>
+    <% end %>
+  </header>
+  <% [[@pis_without_project.order(created_at: :desc), false], [@pis_with_project, true]].each do |records, assigned| %>
+    <% next if !assigned && records.empty? %>
+    <section class="card mb-3">
+      <div class="card-header bg-transparent d-flex justify-content-between align-items-center flex-wrap gap-2 py-3">
+        <h2 class="h6 mb-0"><%= assigned ? 'PIs with project' : 'PIs without project' %></h2>
+        <% if assigned %>
+          <%= form_with url: pis_path, method: :get, local: true, class: 'd-flex align-items-center gap-2' do %>
+            <%= label_tag :sort_by, 'Sort by', class: 'small text-body-secondary text-nowrap' %>
+            <%= select_tag :sort_by, options_for_select({'Project' => 'project_number_desc', 'PI Number' => 'pi_number', 'Date' => 'pi_updated_at'}, @sort_by), onchange: 'this.form.requestSubmit()', class: 'form-select form-select-sm' %>
+            <button class="btn btn-sm btn-outline-secondary" type="submit">Apply</button>
+          <% end %>
+        <% else %>
+          <small class="text-body-secondary"><%= records.size %> invoices</small>
+        <% end %>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0" style="font-size:13px;--bs-table-bg:transparent;">
+          <thead class="small text-body-secondary">
+            <tr><th class="ps-3">PI / Project</th><th>Customer / Product</th><th>Packing / Quantity</th><th class="text-end">Unit price / Total</th><th>Destination</th><th>Issue date</th><th>File</th><th class="text-end pe-3">Actions</th></tr>
+          </thead>
+          <tbody>
+            <% records.each do |pi| %>
+              <% state, color = if pi.confirmed? then ['Confirmed', '#198754'] elsif pi.rejected? then ['Rejected', '#dc3545'] else ['Awaiting confirmation', '#a66d13'] end %>
+              <tr>
+                <td class="ps-3" style="border-left:3px solid <%= assigned ? 'transparent' : color %>;">
+                  <span class="text-danger"><%= pi.number %></span>
+                  <% if assigned && pi.project %>
+                    <div class="small"><%= link_to pi.project.number, project_path(pi.project) %></div>
+                  <% else %>
+                    <div class="small" style="color:<%= color %>"><%= state %></div>
+                  <% end %>
+                </td>
+                <td><span class="fw-semibold"><%= pi.customer&.nickname || '—' %></span><div class="small text-body-secondary"><%= pi.product %></div></td>
+                <td><%= pi.packing_type %><div class="small text-body-secondary"><%= number_with_delimiter(pi.quantity) %> MT</div></td>
+                <td class="text-end text-nowrap"><span class="small text-body-secondary"><%= number_with_delimiter(pi.unit_price) %> <%= pi.currency %> / MT</span><div class="fw-semibold"><%= number_with_delimiter(pi.total_price) %> <%= pi.currency %></div></td>
+                <td><%= pi.incoterm %> <%= pi.pod %></td>
+                <td class="text-nowrap"><%= pi.issue_date&.strftime('%d %b %y') || '—' %></td>
+                <td>
+                  <% if pi.generated_document&.file&.attached? %>
+                    <%= link_to 'PI', url_for(pi.generated_document.file), target: '_blank', rel: 'noopener' %>
+                  <% end %>
+                </td>
+                <td class="text-end pe-3 text-nowrap">
+                  <% if sales %>
+                    <%= link_to 'DOCX', create_document_form_pi_path(pi), data: {controller: 'bs-modal-form'}, class: 'btn btn-sm btn-link text-success px-1' %>
+                    <% if !assigned && pi.confirmed? %>
+                      <%= link_to 'Assign', assign_project_pi_path(pi), data: {controller: 'bs-modal-form'}, class: 'btn btn-sm btn-link px-1' %>
+                    <% elsif !assigned || current_user.admin? %>
+                      <%= link_to 'Edit', update_temp_form_pi_path(pi), data: {controller: 'bs-modal-form'}, class: 'btn btn-sm btn-link px-1' %>
+                    <% end %>
+                  <% end %>
+                </td>
+              </tr>
+            <% end %>
+            <% if records.empty? %><tr><td colspan="8" class="text-center text-body-secondary py-4">No PIs found.</td></tr><% end %>
+          </tbody>
+        </table>
+      </div>
+      <% if assigned %><div class="card-footer bg-transparent d-flex justify-content-center"><%= paginate @pis_with_project, remote: true %></div><% end %>
+    </section>
+  <% end %>
+</div>

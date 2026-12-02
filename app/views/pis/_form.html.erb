@@ -1,310 +1,86 @@
-<%= form_for [@project, @pi] do |form| %>
-<div class="modal-body">
-	<div class="row">
-		<% if @pi.errors.any? %>
-		<div class="error-area" style="color:red;">
-			<h3><%= pluralize(@pi.errors.count, 'error') %> prohibited your pi from being saved.</h3>
-			<ul>
-				<% @pi.errors.each do |error|%>
-				<li>
-					<%= error.full_message%>
-				</li>
-				<% end %>
-			</ul>
-		</div>
-		<% end %>
-		<div class="row">
-			<div class="col-lg-6">
-				<div class="d-flex justify-content-start">
-					<h4>Purchase invoice</h4>
-				</div>
-			</div>
-			<div class="col-lg-6">
-				<div class="d-flex justify-content-end">
-					<% if @project %>
-					<small class="text-secondary">Project: <%= @project.number %></small>
-					<% end %>
-				</div>
-			</div>
-		</div>
-
-		<div class="col-lg-12">
-			<div class="row bg-semi">
-				<div class="col-lg-7 mb-2">
-					<div class="form-group">
-						<label class="mb-2 mt-3">
-							PI number
-							<span class="text-danger">*</span>
-						</label>
-						<%= form.text_field :number, class: 'form-control' %>
-					</div>
-				</div>
-
-				<div class="col-lg-5">
-					<div class="form-group">
-						<label class="mb-2 mt-3">
-							Issue Date
-							<span class="text-danger">*</span>
-							<%= form.date_field :issue_date, class: "form-control mt-2" %>
-						</label>
-					</div>
-				</div>
-				
-				
-				
-			</div>
-
-			<div class="row">
-				<div class="col-lg-4">
-					<div class="form-group">
-						<label class="mb-2 mt-3">
-							Seller
-							<span class="text-danger">*</span>
-							<%= form.text_field :seller, class: "form-control mt-2" %>
-						</label>
-					</div>
-				</div>
-				<div class="col-lg-4">
-					<div class="form-group mb-2">
-						<label class="mb-2 mt-3">
-							Customer
-							<span class="text-danger">*</span>
-							<%= form.collection_select :customer_id, Customer.all, :id, :nickname, { prompt: 'Select Customer'}, { class: "form-select mt-2" } %>
-						</label>
-					</div>
-				</div>
-				<div class="col-lg-4">
-					<div class="form-group">
-						<label class="mb-2 mt-3">
-							Bank Account
-							<%= form.collection_select :account_id, Account.includes(:bank).all, :id, :display_name_with_bank, {include_blank: true}, {class: 'form-select mt-2'} %>
-
-						</label>
-					</div>
-				</div>
-				
-
-
-			</div>
-
-
-			<div class="row bg-semi">
-				<div class="col-lg-5 mb-2">
-					<div class="form-group  ">
-
-						<label class="mb-2 mt-3">
-							Product
-							<span class="text-danger">*</span>
-							<%= form.select :product, options_for_select(Pi::PRODUCT, selected: form.object.product), { prompt: 'Select product' }, { class:"form-select mt-2" } %>
-						</label>
-
-
-					</div>
-				</div>
-				<div class="col-lg-4">
-					<div class="form-group">
-						<label class="mb-2 mt-3">
-							Packing
-							<span class="text-danger">*</span>
-							<%= form.select :packing_type, options_for_select(Pi::PACKING_TYPE, selected: form.object.packing_type), { prompt: 'Select packing' }, { class:"form-select mt-2 " } %>
-						</label>
-					</div>	
-				</div>
-				
-				<div class="col-lg-3">
-					<div class="form-group">
-						<label class="mb-2 mt-3">
-							Tolerance %							
-							<%= form.number_field :tolerance, class: "form-control mt-2", value: @pi.tolerance || 10 %>
-
-
-						</label>
-					</div>
-				</div>
-
-			</div>
-
-
-			<div class="row">
-				<div class="col-lg-4">
-					<div class="form-group">
-						<label class="mb-2 mt-3">
-							Quantity
-							<span class="text-danger">*</span>
-							<%= form.number_field :quantity, id: "quantity_field", class: "form-control mt-2" %>
-
-
-						</label>
-					</div>
-				</div>
-				<div class="col-lg-4">
-					<div class="form-group ">
-						<label class="mb-2 mt-3">
-							Unit Price
-							<span class="text-danger">*</span>
-							
-							<%= form.number_field :unit_price,:step => "0.0001", id: "unit_price_field", class: "form-control mt-2" %>
-
-
-						</label>
-					</div>
-				</div>
-				
-				<div class="col-lg-4">
-					<div class="form-group">
-						<label class="mb-2 mt-3">
-							Total Price
-							<span class="text-danger">*</span>
-							
-							<%= form.number_field :total_price,:step => "0.0001", class: "form-control mt-2" %>
-
-
-						</label>
-					</div>
-				</div>
-
-
-			</div>
-			<div class="row bg-semi">
-				<div class="col-lg">
-					<div class="form-group">
-						<label class="mb-2 mt-3">
-							Advance %
-							
-							<small style="font-size: 10px;">Enter '0' if the PI does not include an advance payment</small> 							<span class="text-danger">*</span>
-
-							<%= form.text_field :payment_term, class: "form-control mt-2" %>
-						</label>
-					</div>
-				</div>
-				<div class="col-lg-3">
-					<div class="form-group">
-						<label class="mb-2 mt-3">
-							Currency
-							<span class="text-danger">*</span>
-							<%= form.select :currency, options_for_select(Pi::CURRENCY, selected: form.object.currency), { prompt: '' }, { class:"form-select mt-2" } %>
-						</label>
-					</div>
-				</div>
-				
-			</div>
-
-			<div class="row">
-				<div class="col-lg-5">
-					<div class="form-group">
-						<label class="mb-2 mt-3">
-							Loading Port
-							<%= form.text_field :pol, class: 'form-control mt-2' %>
-
-						</label>
-					</div>
-				</div>
-				<div class="col-lg-5">
-					<div class="form-group">
-						<label class="mb-2 mt-3">
-							Destination Port
-							<span class="text-danger">*</span>
-							<%= form.text_field :pod, class: 'form-control mt-2' %>
-
-						</label>
-					</div>
-				</div>
-				<div class="col-lg-2">
-					<div class="form-group">
-						<label class="mb-2 mt-3">
-							Term
-							<span class="text-danger">*</span>
-							<%= form.text_field :incoterm, value: form.object.incoterm || "CFR", class: 'form-control mt-2' %>
-
-						</label>
-					</div>
-				</div>
-
-				
-
-				
-				
-				
-			</div>
-			<div class="row bg-semi">
-				
-				
-				<div class="col-lg mb-2">
-					<div class="form-group">
-						<label class="mb-2 mt-3">
-							Delivery Time
-							<div class="input-group mt-2">
-								<%= form.number_field :delivery_time, class: "form-control" %>
-								<span class="input-group-text">Days</span>
-							</div>
-						</label>
-					</div>
-				</div>
-				<div class="col-lg mb-2">
-					<div class="form-group">
-						<label class="mb-2 mt-3">
-							Validity
-							<div class="input-group mt-2">
-								<%= form.number_field :validity, class: "form-control" %>
-								<span class="input-group-text">Days</span>
-							</div>
-						</label>
-					</div>
-				</div>
-				
-				
-				
-			</div>
-
-
-			<div class="row ">
-				
-				
-				<div class="col-lg mb-2">
-					<div class="form-group">
-						
-						<label class="mb-2 mt-3">
-							Agent
-							
-							<%= form.select :agent, options_for_select(Pi::AGENT, selected: form.object.agent), { prompt: 'Select agent' }, { class:"form-select mt-2" } %>
-						</label>
-					</div>
-				</div>
-				<div class="col-lg mb-2">
-					<div class="form-group">
-						<label class="mb-2 mt-3">
-							Commission per MT
-							<div class="input-group mt-2">
-								<%= form.number_field :commission, class: "form-control" %>
-								<span class="input-group-text">$</span>
-							</div>
-						</label>
-					</div>
-				</div>
-				
-				
-				
-			</div>
-			
-			
-			<% if !@pi.document.id %>
-			<div class="row">
-				<div class="form-group">
-					<label class="mb-4 mt-2">
-						Upload Document
-						<span class="text-danger">*</span>
-						<%= form.file_field :document, class: "form-control custom-file-input mt-2" %>
-					</label>
-				</div>
-			</div>
-			<% else %>
-			<% end %>
-
-		</div>
-	</div>
-</div>
-<div class="modal-footer">
-	<%= form.submit 'Save Changes', class: 'btn btn-primary', data: { action: 'click->bs-modal#submitEnd' } %>
-	<button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-</div>
+<%
+  pi = @pi
+  temporary = local_assigns.fetch(:temporary, false)
+  project = @project || pi.project
+  url = if temporary
+    pi.new_record? ? create_temp_pis_path : update_temp_pi_path(pi)
+  elsif project
+    pi.new_record? ? project_pis_path(project) : project_pi_path(project, pi)
+  else
+    pi_path(pi)
+  end
+  field = 'shared/forms/field'
+  heading = 'shared/forms/section_heading'
+  costs = [[:purchase, 'Purchase'], [:packing_cost, 'Packing'], [:transport, 'Transport'], [:custom_cost, 'Custom & Port'], [:freight, 'Freight'], [:insurance, 'Insurance'], [:inspection, 'Inspection'], [:other_cost, 'Other Cost'], [:internal_commission, 'Internal Commission'], [:foreign_commission, 'Foreign Commission']]
+%>
+<%= form_with model: pi, url: url, method: pi.new_record? ? :post : :patch, multipart: true, local: true, class: 'erp-form' do |form| %>
+  <div class="modal-body">
+    <%= render 'shared/forms/errors', object: pi %>
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+      <h5 class="mb-0"><%= pi.new_record? ? 'New Proforma Invoice' : "Edit PI #{pi.number}" %></h5>
+      <small class="<%= project ? 'text-body-secondary' : 'text-danger' %>"><%= project ? "Project: #{project.number}" : 'No project assigned' %></small>
+    </div>
+    <%= render heading, title: 'Invoice & Customer', icon: 'fa-file-invoice' %>
+    <div class="row g-3 mb-3">
+      <div class="col-md-4"><%= render field, form: form, attribute: :number, label: 'PI Number', required: true %></div>
+      <div class="col-md-4"><%= render field, form: form, attribute: :issue_date, type: :date_field, required: true %></div>
+      <div class="col-md-4"><%= render field, form: form, attribute: :seller, required: true %></div>
+      <div class="col-md-6">
+        <%= form.label :customer_id, 'Customer *', class: 'form-label' %>
+        <%= form.collection_select :customer_id, Customer.order(:nickname), :id, :nickname, {prompt: 'Select customer'}, {class: 'form-select', required: true} %>
+      </div>
+      <div class="col-md-6">
+        <%= form.label :account_id, 'Bank Account', class: 'form-label' %>
+        <%= form.collection_select :account_id, Account.includes(:bank).all, :id, :display_name_with_bank, {include_blank: true}, {class: 'form-select'} %>
+      </div>
+    </div>
+    <div class="erp-form__divider"></div>
+    <%= render heading, title: 'Product & Pricing', icon: 'fa-box-open' %>
+    <div class="row g-3 mb-3">
+      <div class="col-md-6"><%= render field, form: form, attribute: :product, type: :select, choices: (Pi::PRODUCT + [pi.product].compact).uniq, select_options: {prompt: 'Select product'}, required: true %></div>
+      <div class="col-md-4"><%= render field, form: form, attribute: :packing_type, label: 'Packing', type: :select, choices: (Pi::PACKING_TYPE + [pi.packing_type].compact).uniq, select_options: {prompt: 'Select packing'}, required: true %></div>
+      <div class="col-md-2"><%= render field, form: form, attribute: :tolerance, label: 'Tolerance %', type: :number_field, input_options: {value: pi.tolerance || 10, step: 'any'} %></div>
+      <div class="col-md-3"><%= render field, form: form, attribute: :quantity, label: 'Quantity (MT)', type: :number_field, required: true, input_options: {id: 'quantity_field', step: 'any'} %></div>
+      <div class="col-md-3"><%= render field, form: form, attribute: :unit_price, type: :number_field, required: true, input_options: {id: 'unit_price_field', step: '0.0001'} %></div>
+      <div class="col-md-3"><%= render field, form: form, attribute: :total_price, type: :number_field, required: true, input_options: {step: '0.0001'} %></div>
+      <div class="col-md-3"><%= render field, form: form, attribute: :currency, type: :select, choices: Pi::CURRENCY, select_options: {prompt: 'Select currency'}, required: true %></div>
+      <div class="col-md-6"><%= render field, form: form, attribute: :payment_term, label: 'Advance % / Payment Terms', hint: 'Enter 0 if there is no advance payment.', required: true %></div>
+    </div>
+    <div class="erp-form__divider"></div>
+    <%= render heading, title: 'Shipment & Delivery', icon: 'fa-route' %>
+    <div class="row g-3 mb-3">
+      <div class="col-md-4"><%= render field, form: form, attribute: :pol, label: 'Loading Port' %></div>
+      <div class="col-md-4"><%= render field, form: form, attribute: :pod, label: 'Destination Port', required: true %></div>
+      <div class="col-md-4"><%= render field, form: form, attribute: :incoterm, label: 'Incoterm', required: true, input_options: {value: pi.incoterm || 'CFR'} %></div>
+      <div class="col-md-6"><%= render field, form: form, attribute: :delivery_time, label: 'Delivery Time (days)', type: :number_field %></div>
+      <div class="col-md-6"><%= render field, form: form, attribute: :validity, label: 'Validity (days)', type: :number_field %></div>
+    </div>
+    <div class="erp-form__divider"></div>
+    <%= render heading, title: 'Sales & Forecast', description: 'Enter 0 for any cost that does not apply.', icon: 'fa-chart-pie' %>
+    <div class="row g-3 mb-3">
+      <div class="col-md-6"><%= render field, form: form, attribute: :sales_by, label: 'Sales By', type: :select, choices: (Pi::SALESMEN + [pi.sales_by].compact).uniq, select_options: {include_blank: 'Select salesperson'}, required: true %></div>
+      <div class="col-md-6"><%= render field, form: form, attribute: :cttd, label: 'Customer Settlement Time (days)', type: :number_field, required: true %></div>
+      <div class="col-md-6"><%= render field, form: form, attribute: :agent, type: :select, choices: (Pi::AGENT + [pi.agent].compact).uniq, select_options: {include_blank: 'Select agent'} %></div>
+      <div class="col-md-6"><%= render field, form: form, attribute: :commission, label: 'Commission per MT ($)', type: :number_field, input_options: {step: 'any'} %></div>
+    </div>
+    <div class="p-3 rounded border mb-3" style="background:rgba(25,135,84,.045)">
+      <h6 class="mb-3">Estimated costs ($)</h6>
+      <div class="row g-3">
+        <% costs.each do |attribute, label| %>
+          <div class="col-6 col-lg-4"><%= render field, form: form, attribute: attribute, label: label, type: :number_field, required: true, input_options: {step: '0.01'} %></div>
+        <% end %>
+      </div>
+    </div>
+    <div class="erp-form__divider"></div>
+    <%= render heading, title: 'PI Document', icon: 'fa-paperclip' %>
+    <% if pi.document.attached? && pi.document.blob.persisted? %>
+      <div class="mb-2"><%= link_to pi.document.filename.to_s, rails_blob_path(pi.document, disposition: 'attachment'), target: '_blank', rel: 'noopener' %></div>
+    <% end %>
+    <%= form.label :document, pi.document.attached? ? 'Replace document (optional)' : 'Upload document *', class: 'form-label' %>
+    <%= form.file_field :document, class: 'form-control', required: !pi.document.attached? %>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+    <%= form.submit pi.new_record? ? 'Create PI' : 'Save Changes', class: 'btn btn-primary' %>
+  </div>
 <% end %>
