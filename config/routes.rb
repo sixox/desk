@@ -92,9 +92,6 @@ Rails.application.routes.draw do
   resources :cis do
     resources :swifts
     member do
-      get :create_document_form
-      post :create_document
-      patch :create_document
       get :toggle_sent
       patch :toggle_sent
     end

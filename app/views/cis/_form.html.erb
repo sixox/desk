@@ -1,219 +1,136 @@
-<%= form_for [@project, @ci] do |form| %>
-<div class="modal-body">
-	<div class="row">
-		<% if @ci.errors.any? %>
-		<div class="error-area" style="color:red;">
-			<h3><%= pluralize(@ci.errors.count, 'error') %> prohibited your ci from being saved.</h3>
-			<ul>
-				<% @ci.errors.each do |error|%>
-				<li>
-					<%= error.full_message%>
-				</li>
-				<% end %>
-			</ul>
-		</div>
-		<% end %>
-		<div class="row">
-			<div class="col-lg-6">
-				<div class="d-flex justify-content-start">
-					<h4>Invoice</h4>
-				</div>
-			</div>
-			<div class="col-lg-6">
-				<div class="row">
-				<div class="d-flex justify-content-end">
-					<% if @project.pi %>
-					<span class="fw-bold" style="font-size: 20px; color: #0c590c;">
-						
-						<%= @project.number %>
-						
-					</span>
-					
-					
-					<% end %>
-				</div>
-				</div>
-				<div class="row mt-2">
-				<div class="d-flex justify-content-end">
-					<% if @project.pi %>
+<%
+  pi = @ci.pi || @project&.pi
+  form_resource = @project.present? ? [@project, @ci] : @ci
+%>
 
-					<span class="fw-bold" style="font-size: 14px; color: #0c590c;">
-						<span class="text-secondary fw-light">PI number: </span>
-						<%= @project.pi.number %></span>
-					
-					
-					<% end %>
-				</div>
-				</div>
-			</div>
-		</div>
-		<div class="col-lg-12">
-		<div class="row bg-semi mt-3 ">
-				<div class="col-lg-7 mb-2">
-					<div class="form-group">
-						<label class="mb-2 mt-3">
-							CI number
-							<span class="text-danger">*</span>
-						</label>
-						<%= form.text_field :number, class: 'form-control' %>
-					</div>
-				</div>
-				<div class="col-lg-5 mb-2">
-					<div class="form-group">
-						<label class="mb-2 mt-3">
-							Issue Date
-							<span class="text-danger">*</span>
-							<%= form.date_field :issue_date, class: "form-control mt-2" %>
-						</label>
-					</div>
-				</div>
-				
-		</div>
-		</div>
-		<div>
-		<hr>
-		<% if @project.pi %>
-		<div class="border border-1 text-center" style="background-color: #e5c06f36;">
-		<div class="row border-bottom fw-bold">
-			<div class="col-lg">
-				<small>Product</small>
-			</div>
-			<div class="col-lg ">
-				<small>POD</small>
-			</div>
-			<div class="col-lg">
-				<small>Unit Price</small>
-			</div>
-		</div>
-		
-		<div class="row">
-				<div class="col-lg">
-					<div class="form-group  ">
+<%= form_with model: form_resource, multipart: true, class: "erp-form" do |form| %>
+  <div class="erp-form__body">
+    <%= render "shared/forms/errors", object: @ci %>
 
-							<small>
-							<%= @project.pi.product %>
-							</small>
+    <div class="ci-form__context">
+      <div>
+        <span>PROJECT</span>
+        <strong><%= @project&.number || "—" %></strong>
+      </div>
+      <div>
+        <span>PROFORMA INVOICE</span>
+        <strong><%= pi&.number || "—" %></strong>
+      </div>
+      <div>
+        <span>CUSTOMER</span>
+        <strong><%= pi&.customer&.nickname || "—" %></strong>
+      </div>
+    </div>
 
+    <% if pi.present? %>
+      <div class="ci-form__pi-summary">
+        <div><small>Product</small><strong><%= pi.product.presence || "—" %></strong></div>
+        <div><small>Destination / Term</small><strong><%= [pi.incoterm, pi.pod].compact_blank.join(" ").presence || "—" %></strong></div>
+        <div><small>PI unit price</small><strong><%= number_with_delimiter(pi.unit_price) %> <%= pi.currency %></strong></div>
+      </div>
+    <% end %>
 
-					</div>
-				</div>
-				<div class="col-lg">
-					<small><%= @project.pi.incoterm %> <%= @project.pi.pod %></small> 
-				</div>
-				<div class="col-lg">
-					<small>
-						<%= @project.pi.unit_price %> <small style="font-size: 10px;"> <%= @project.pi.currency %></small>
-					</small>
-				</div>
-			</div>
-			</div>
-			<% end %>
-			<hr>
-		</div>
+    <%= render "shared/forms/section_heading",
+      title: "Invoice details",
+      description: "Commercial invoice reference and issue information.",
+      icon: "fa-file-invoice" %>
 
-		<div class="col-lg-12">
-			
-			
+    <div class="row g-3 mb-4">
+      <div class="col-md-4">
+        <%= render "shared/forms/field", form: form, attribute: :number,
+          label: "CI number", required: true %>
+      </div>
+      <div class="col-md-4">
+        <%= render "shared/forms/field", form: form, attribute: :issue_date,
+          label: "Issue date", type: :date_field, required: true %>
+      </div>
+      <div class="col-md-4">
+        <%= render "shared/forms/field", form: form, attribute: :validity,
+          label: "Validity (days)", type: :number_field,
+          input_options: { min: 0, step: 1 } %>
+      </div>
+    </div>
 
+    <div class="erp-form__divider"></div>
 
-			<div class="row bg-semi mt-2 mb-2">
-				
-				<div class="col-lg">
-					<div class="form-group">
-						<label class="mb-2 mt-1">
-							Net Weight
-							<span class="text-danger">*</span>
-							<%= form.number_field :net_weight, :step => "0.0001", class: "form-control mt-2" %>
+    <%= render "shared/forms/section_heading",
+      title: "Cargo & weight",
+      description: "Enter the net and gross weights shown on the invoice.",
+      icon: "fa-weight-hanging" %>
 
+    <div class="row g-3 mb-4">
+      <div class="col-md-6">
+        <%= render "shared/forms/field", form: form, attribute: :net_weight,
+          label: "Net weight (MT)", type: :number_field, required: true,
+          input_options: { min: 0, step: "0.0001" } %>
+      </div>
+      <div class="col-md-6">
+        <%= render "shared/forms/field", form: form, attribute: :gross_weight,
+          label: "Gross weight (MT)", type: :number_field, required: true,
+          input_options: { min: 0, step: "0.0001" } %>
+      </div>
+    </div>
 
+    <div class="erp-form__divider"></div>
 
-						</label>
-					</div>
-				</div>
-				<div class="col-lg">
-					<div class="form-group ">
-						<label class="mb-2 mt-1">
-							Gross Weight
-							<span class="text-danger">*</span>
-							
-							<%= form.number_field :gross_weight, :step => "0.0001", class: "form-control mt-2" %>
+    <%= render "shared/forms/section_heading",
+      title: "Invoice amounts",
+      description: "Advance, outstanding balance and total invoice value.",
+      icon: "fa-wallet" %>
 
+    <div class="row g-3 mb-4">
+      <div class="col-md-4">
+        <%= render "shared/forms/field", form: form, attribute: :advance_payment,
+          label: "Advance payment", type: :number_field, required: true,
+          input_options: { min: 0, step: "any" } %>
+      </div>
+      <div class="col-md-4">
+        <%= render "shared/forms/field", form: form, attribute: :balance_payment,
+          label: "Balance payment", type: :number_field, required: true,
+          input_options: { min: 0, step: "any" } %>
+      </div>
+      <div class="col-md-4">
+        <%= render "shared/forms/field", form: form, attribute: :total_price,
+          label: "Total invoice value", type: :number_field, required: true,
+          input_options: { min: 0, step: "any" } %>
+      </div>
+      <div class="col-md-6">
+        <%= form.label :account_id, "Receiving bank account", class: "form-label" %>
+        <%= form.collection_select :account_id,
+          Account.includes(:bank).order(:id), :id, :display_name_with_bank,
+          { include_blank: "Select account" }, { class: "form-select" } %>
+      </div>
+    </div>
 
-						</label>
-					</div>
-				</div>
-			</div>
+    <div class="erp-form__divider"></div>
 
+    <%= render "shared/forms/section_heading",
+      title: "Invoice document",
+      description: "Upload the issued commercial invoice. Existing files are kept when no replacement is selected.",
+      icon: "fa-paperclip" %>
 
-			<div class="row mt-2 mb-2">
-				<div class="col-lg">
-					<div class="form-group">
-						<label class="mb-2 mt-1">
-							Advance Payment
-							<span class="text-danger">*</span>
-							<%= form.number_field :advance_payment, class: "form-control mt-2" %>
-						</label>
-					</div>
-				</div>
-				<div class="col-lg">
-					<div class="form-group">
-						<label class="mb-2 mt-1">
-							Total Price
-							<span class="text-danger">*</span>
-							<%=  form.number_field :total_price, class: "form-control mt-2" %>
-						</label>
-					</div>	
-				</div>
-				<div class="col-lg">
-					<div class="form-group">
-						<label class="mb-2 mt-1">
-							Balance Payment
-							<span class="text-danger">*</span>
-							
-							<%= form.number_field :balance_payment, class: "form-control mt-2" %>
+    <div class="ci-form__upload">
+      <%= form.label :document, "Commercial invoice file", class: "form-label" %>
+      <%= form.file_field :document,
+        class: "form-control",
+        required: !@ci.document.attached?,
+        accept: ".pdf,.doc,.docx,.jpg,.jpeg,.png" %>
 
+      <% if @ci.document.attached? %>
+        <div class="ci-form__current-file">
+          <i class="fa-solid fa-file-lines"></i>
+          <span>Current file</span>
+          <%= link_to @ci.document.filename,
+            rails_blob_path(@ci.document, disposition: "attachment"),
+            target: "_blank", rel: "noopener" %>
+        </div>
+      <% else %>
+        <small class="text-body-secondary">A document is required to create a CI.</small>
+      <% end %>
+    </div>
+  </div>
 
-						</label>
-					</div>
-				</div>
-			</div>
-
-
-			<div class="row bg-semi mt-3 ">
-				<div class="col-lg-8 mt-2 mb-2">
-					
-							<div class="form-group">
-								<label class="mb-2 mt-1">
-									Upload Document
-									<span class="text-danger">*</span>
-									<%= form.file_field :document, class: "form-control custom-file-input mt-2" %>
-								</label>
-							</div>
-					
-				</div>
-				<div class="col-lg-4 mt-2 mb-2">
-					<div class="form-group">
-						<label class="mb-2 mt-1">
-							Account							
-    					<%= form.collection_select :account_id, Account.includes(:bank).all, :id, :display_name_with_bank, {include_blank: true}, {class: 'form-select mt-2'} %>
-
-						</label>
-					</div>
-				</div>
-			</div>
-
-			<div class="row bg-semi">
-				
-				
-				<div class="col-lg-2"></div>
-			</div>
-			
-
-		</div>
-	</div>
-</div>
-<div class="modal-footer">
-	<%= form.submit 'Save changes', class: 'btn btn-primary', data: { action: 'click->bs-modal#submitEnd' } %>
-	<button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-</div>
+  <%= render "shared/forms/actions",
+    in_modal: true,
+    submit_label: (@ci.persisted? ? "Save changes" : "Create CI") %>
 <% end %>

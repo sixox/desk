@@ -1,95 +1,97 @@
 <div class="modal-body">
-	<hr>
-	<%= render 'projects/project', project: @project, bookings: @project.bookings, title: "PRO" %>
-	<row class="m-2">
+  <hr>
+  <%= render "projects/project", project: @project, bookings: @project.bookings, title: "PRO" %>
 
-		<div class="col-sm">
-			<h3>PI</h3>
-				<hr>
+  <div class="row g-3 m-2">
+    <div class="col-12">
+      <h3>PI</h3>
+      <hr>
+      <div class="table-responsive">
+        <table class="table table-striped align-middle">
+          <thead>
+            <tr>
+              <th><small>Number</small></th>
+              <th><small>Product</small></th>
+              <th><small>Quantity</small></th>
+              <th><small>Unit price</small></th>
+              <th><small>Total price</small></th>
+              <th><small>Term</small></th>
+              <th><small>POD</small></th>
+              <th><small>Shipment rate</small></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><small><%= @project.pi&.number %></small></td>
+              <td><small><%= @project.pi&.product %></small></td>
+              <td><small><%= @project.pi&.quantity %></small></td>
+              <td><small><%= @project.pi&.unit_price %></small></td>
+              <td><small><%= @project.pi&.total_price %></small></td>
+              <td><small><%= @project.pi&.incoterm %></small></td>
+              <td><small><%= @project.pi&.pod %></small></td>
+              <td><small><%= @project.pi&.shipment_rate %></small></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
 
-			<table class="table table-striped">
-				<thead>
-					<tr>
-						<th scope="col"><small>Number</small></th>
-						<th scope="col"><small>Product</small></th>
-						<th scope="col"><small>Quantity</small></th>
-						<th scope="col"><small>Unit price</small></th>
-						<th scope="col"><small>Total price</small></th>
-						<th scope="col"><small>Term</small></th>
-						<th scope="col"><small>POD</small></th>
-						<th scope="col"><small>Shipment rate</small></th>
+    <div class="col-12">
+      <h3>Commercial Invoices</h3>
+      <hr>
+      <div class="table-responsive">
+        <table class="table table-striped align-middle">
+          <thead>
+            <tr>
+              <th><small>Number</small></th>
+              <th><small>Net weight</small></th>
+              <th><small>Gross weight</small></th>
+              <th><small>Advance</small></th>
+              <th><small>Balance</small></th>
+              <th><small>Total</small></th>
+              <th><small>Invoice file</small></th>
+              <th><small>SWIFT</small></th>
+            </tr>
+          </thead>
+          <tbody>
+            <% @project.cis.includes(:swift).each do |ci| %>
+              <tr>
+                <td><small class="fw-semibold"><%= ci.number %></small></td>
+                <td><small><%= ci.net_weight %></small></td>
+                <td><small><%= ci.gross_weight %></small></td>
+                <td><small><%= number_with_delimiter(ci.advance_payment) %></small></td>
+                <td><small><%= number_with_delimiter(ci.balance_payment) %></small></td>
+                <td><small><%= number_with_delimiter(ci.total_price) %></small></td>
+                <td>
+                  <% if ci.document.attached? %>
+                    <%= link_to "Open file", rails_blob_path(ci.document, disposition: "attachment"), target: "_blank", rel: "noopener", class: "small" %>
+                  <% else %>
+                    <small class="text-muted">—</small>
+                  <% end %>
+                </td>
+                <td>
+                  <% if ci.swift.present? %>
+                    <% if ci.swift.rejected? %>
+                      <small class="text-danger">Rejected</small>
+                    <% elsif ci.swift.confirmed? %>
+                      <small class="text-success">Paid</small>
+                    <% else %>
+                      <small class="text-warning">Pending</small>
+                    <% end %>
+                  <% else %>
+                    <small class="text-muted">No SWIFT</small>
+                  <% end %>
+                </td>
+              </tr>
+            <% end %>
+            <% if @project.cis.empty? %>
+              <tr><td colspan="8" class="text-center text-body-secondary py-3">No commercial invoices.</td></tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
 
-					</tr>
-				</thead>
-				<tbody>
-					<tr>
-						
-						<td><small> <%= @project.pi.number %></small></td>
-						<td><small> <%= @project.pi.product %></small></td>
-						<td><small> <%= @project.pi.quantity %></small></td>
-						<td><small> <%= @project.pi.unit_price %></small></td>
-						<td><small> <%= @project.pi.total_price %></small></td>
-						<td><small> <%= @project.pi.incoterm %></small></td>
-						<td><small> <%= @project.pi.pod %></small></td>
-						<td><small> <%= @project.pi.shipment_rate %></small></td>
-
-					</tr>
-				</tbody>
-			</table>
-		</div>
-		<div class="col-sm">
-			<h3>CIs</h3>
-				<hr>
-
-			<table class="table table-striped">
-				<thead>
-					<tr>
-						<th scope="col"><small>Number</small></th>
-						<th scope="col"><small>Net weight</small></th>
-						<th scope="col"><small>Gross weight</small></th>
-						<th scope="col"><small>Advance</small></th>
-						<th scope="col"><small>Balance</small></th>
-						<th scope="col"><small>Total</small></th>
-						<th scope="col"><small>File</small></th>
-						<th scope="col"><small>Swift</small></th>
-
-					</tr>
-				</thead>
-				<tbody>
-					<% @project.cis.each do |ci| %>
-					<tr>
-						
-						<td><small> <%= ci.number %></small></td>
-						<td><small> <%= ci.net_weight %></small></td>
-						<td><small> <%= ci.gross_weight %></small></td>
-						<td><small> <%= ci.advance_payment %></small></td>
-						<td><small> <%= ci.balance_payment %></small></td>
-						<td><small> <%= ci.total_price %></small></td>
-						<td><small> <% if ci.generated_document.present?%>
-						<%= link_to 'CI .docx', url_for(ci.generated_document.file), target: '_blank' %>
-					<% end %></small></td>
-					<td>
-						<% if ci.swift.present?  %>
-							<% if ci.swift.rejected.present? %>
-								<small class="text-danger">Rejected</small>
-							<% else %>
-								<% if ci.swift.confirmed.present? %>
-									<small class="text-success">Confirmed</small>
-								<% else %>
-									<small class="text-warning">Pending</small>
-								<% end%>
-							<% end %>
-						<% else %>
-							<small class="text-primary">No SWIFT</small>
-						<% end %>
-					</td>
-
-					</tr>
-					<% end %>
-				</tbody>
-			</table>
-		</div>
-	</row>
-
-	<button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+  <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
 </div>

@@ -1,3 +1,7 @@
 <%= turbo_stream.replace "remote_modal" do %>
-	<%= render 'shared/turbo_modal', modal_title: 'Edit CI', form_partial: "cis/form" %>
+  <%= render "shared/turbo_modal",
+    modal_title: "Edit Commercial Invoice",
+    modal_subtitle: "Update invoice information or replace the attached document.",
+    modal_icon: "fa-file-pen",
+    form_partial: "cis/form" %>
 <% end %>

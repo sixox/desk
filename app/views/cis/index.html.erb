@@ -1,124 +1,290 @@
-<div class="col-lg-10 mx-auto mt-5">
-	<div class="row">
-		<div class="col mt-3">
-	<div class="hide-on-mobile">
-		<div class="btn-group" role="group" aria-label="Page Toggle">
-			<% if @in_page == "not_sent" %>
-			<%= link_to "Not Sent", not_sent_cis_path, class: "btn btn-primary active" %>
-			<%= link_to "All", cis_path, class: "btn btn-primary" %>
-			<% else %>
-			<%= link_to "Not Sent", not_sent_cis_path, class: "btn btn-primary" %>
-			<%= link_to "All", cis_path, class: "btn btn-primary active" %>
-			<% end %>
-		</div>
-	</div>
-	</div>
-<div class="col">
-	<%= form_with(url: cis_path, method: :get, local: true, class: "d-flex justify-content-end mb-3") do |form| %>
-	<div class="form-group">
-		<label for="sort_by" class="me-2">Sort by:</label>
-		<%= select_tag :sort_by, options_for_select({
-			'Project' => 'project_number_desc',
-			'CI Number' => 'ci_number',
-			'PI Number' => 'pi_number',
-			'Date' => 'issue_date'
-		}, selected: @sort_by), onchange: 'this.form.submit();', class: 'form-select form-select-sm' %>
-	</div>
-	<% end %>
-	</div>
-	</div>
+<%
+  can_manage_ci = user_signed_in? && (
+    current_user.sales? ||
+    current_user.logistics? ||
+    current_user.admin? ||
+    (current_user.is_manager && current_user.procurement?) ||
+    current_user.ceo? ||
+    current_user.cob?
+  )
 
-	<div class="card mb-5">
-		<div class="card-body">
-			<div class="d-flex justify-content-between align-items-center">
-				<h5 class="card-title text-center mb-0">Commercial Invoices (CIs)</h5>
-				<% if user_signed_in? && current_user.sales? %>
-				
-				<span>
-				</span>
+  list_path = @in_page == "not_sent" ? not_sent_cis_path : cis_path
+  filter_params = { sort_by: @sort_by }
+  filter_params[:search] = @search if @search.present?
+%>
 
-				<% end %>
+<div class="container-fluid py-3 ci-index">
+  <header class="ci-index__hero mb-4">
+    <div class="ci-index__hero-copy">
+      <span class="ci-index__eyebrow">SALES / COMMERCIAL</span>
+      <h1>Commercial Invoices</h1>
+      <p>Invoice register, delivery weights and balance receipts.</p>
+    </div>
 
-			</div>
-		</div>
-	</div>
-	<row class="m-2">
-		<div class="col-sm">
-			<table class="table">
-				<thead>
-					<tr>
-						<th scope="col" class="col-sm-1">CI number</th>
-						<th scope="col" class="col-sm-1">PI number</th>
-						<th scope="col" class="col-sm-1">Project</th>
-						<th scope="col" class="col-sm-1">Net Weight</th>
-						<th scope="col" class="col-sm-1">Gross Weight</th>
-						<th scope="col" class="col-sm-1">Unit Price</th>
-						<th scope="col" class="col-sm-1">Total Price</th>
-						<th scope="col" class="col-sm-1">Term</th>
-						<th scope="col" class="col-sm-1">Issue Date</th>
-						<th scope="col" class="col-sm-1">File</th>
-						<th scope="col" class="col-sm-1">Send</th>
-						
-						<th scope="col" style="text-align: center;" class="col-sm-4 text-right">Actions</th>
+    <div class="ci-index__hero-meta">
+      <span class="ci-index__hero-count"><strong><%= number_with_delimiter(@total_ci_count) %></strong> invoices</span>
+      <span class="ci-index__hero-icon"><i class="fa-solid fa-file-invoice-dollar"></i></span>
+    </div>
+  </header>
 
-					</tr>
-				</thead>
-				<tbody>
-					<% @cis.order(created_at: :desc).each do |ci| %>
-					<tr style="font-size: 12px;">
+  <section class="ci-index__metrics mb-4" aria-label="Commercial invoice summary">
+    <article class="ci-index__metric ci-index__metric--total">
+      <span class="ci-index__metric-icon"><i class="fa-solid fa-file-invoice"></i></span>
+      <div><small>All invoices</small><strong><%= number_with_delimiter(@total_ci_count) %></strong></div>
+    </article>
 
-						<th scope="row"><%= ci.number %></th>
-						<td><%= ci.pi.number %></td>
-						<td><%= link_to ci.project.number, project_path(ci.project) %></td>
+    <article class="ci-index__metric ci-index__metric--sent">
+      <span class="ci-index__metric-icon"><i class="fa-solid fa-paper-plane"></i></span>
+      <div><small>Sent to customer</small><strong><%= number_with_delimiter(@sent_count) %></strong></div>
+    </article>
 
-						<td><%= ci.net_weight %></td>
-						<td><%= ci.gross_weight %></td>
-						<td><%= ci.pi.unit_price.to_i %></td>
-						<td><%= ci.total_price.to_i %> </td>
-						<td><%= ci.pi.payment_term %></td>
-						<td><%= ci.issue_date&.strftime('%b %d %a') %></td>
-						<td><% if ci.generated_document.present?%>
-							<%= link_to 'View CI', url_for(ci.generated_document.file), target: '_blank' %>
-							<% end %>
-						</td>
-						<td>
-							<% if user_signed_in? && (current_user.sales? || current_user.admin?) %>
-							<%= link_to toggle_sent_ci_path(ci), data: { turbo_method: :patch, turbo_confirm: 'Are you sure?' }, class: "text-decoration-none" do %>
-							<span class="mb-1 timeline-h5 <%= ci.sent ? "text-success" : "text-danger" %>"><%= ci.sent ? "Withraw Ci" : "Send Ci" %></span>
-							<% end %>
-							<% end %>
-						</td>
-						<td><% if user_signed_in? && current_user.sales? %>
+    <article class="ci-index__metric ci-index__metric--pending">
+      <span class="ci-index__metric-icon"><i class="fa-solid fa-clock"></i></span>
+      <div><small>Not sent</small><strong><%= number_with_delimiter(@not_sent_count) %></strong></div>
+    </article>
 
-							<span>
-								<%= link_to "Edit", edit_project_ci_path(ci.project, ci), data: { controller: "bs-modal-form" }, class: "btn btn-info" %>
+    <article class="ci-index__metric ci-index__metric--paid">
+      <span class="ci-index__metric-icon"><i class="fa-solid fa-circle-check"></i></span>
+      <div><small>Balance receipts paid</small><strong><%= number_with_delimiter(@paid_count) %></strong></div>
+    </article>
+  </section>
 
-							</span>
-							<% if !ci.swift.present? %>
-							<span>
-								<%= link_to "Swift", new_ci_swift_path(ci), data: { controller: "bs-modal-form" }, class: "btn btn-warning" %>
+  <section class="ci-index__register">
+    <div class="ci-index__register-head">
+      <div>
+        <h2>Invoice register</h2>
+        <p><%= @in_page == "not_sent" ? "Invoices waiting to be sent" : "All commercial invoices across projects" %></p>
+      </div>
 
-							</span>
-							<% end %>
-							<span>
-								<%= link_to "CI .docx", create_document_form_ci_path(ci), data: { controller: "bs-modal-form" }, class: "btn btn-success" %>
-								<% end %>
-							</span>
-						</td>
-					</tr>
-					<% end %>
-				</tbody>
-			</table>
+      <nav class="ci-index__tabs" aria-label="Invoice filters">
+        <%= link_to cis_path(filter_params), class: (@in_page == "index" ? "is-active" : "") do %>
+          All <span><%= number_with_delimiter(@total_ci_count) %></span>
+        <% end %>
+        <%= link_to not_sent_cis_path(filter_params), class: (@in_page == "not_sent" ? "is-active" : "") do %>
+          Not sent <span><%= number_with_delimiter(@not_sent_count) %></span>
+        <% end %>
+      </nav>
+    </div>
 
-		</div>
-	</row>
-	<div class="row mt-3">
-		<div class="col-sm">
-			<nav aria-label="Page navigation">
-				<ul class="pagination justify-content-center">
-					<%= paginate @cis, remote: true %>
-				</ul>
-			</nav>
-		</div>
-	</div>
+    <div class="ci-index__toolbar">
+      <%= form_with url: list_path, method: :get, local: true, class: "ci-index__search-form" do %>
+        <label class="ci-index__search">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <%= search_field_tag :search, @search, placeholder: "Search CI, PI, project, customer or product...", autocomplete: "off", aria: { label: "Search commercial invoices" } %>
+        </label>
+
+        <label class="ci-index__sort-label">
+          <span>Sort by</span>
+          <%= select_tag :sort_by, options_for_select({
+            "Project number" => "project_number_desc",
+            "CI number" => "ci_number",
+            "PI number" => "pi_number",
+            "Issue date" => "issue_date"
+          }, @sort_by), class: "form-select" %>
+        </label>
+
+        <button type="submit" class="btn btn-primary ci-index__apply">
+          <i class="fa-solid fa-sliders me-1"></i> Apply
+        </button>
+
+        <% if @search.present? || @sort_by != "project_number_desc" %>
+          <%= link_to "Reset", list_path, class: "ci-index__reset" %>
+        <% end %>
+      <% end %>
+    </div>
+
+    <% if @cis.any? %>
+      <div class="ci-index__table-wrap d-none d-xl-block">
+        <table class="table ci-index__table align-middle mb-0">
+          <thead>
+            <tr>
+              <th>CI / Issue date</th>
+              <th>PI / Project</th>
+              <th>Customer / Product</th>
+              <th>Weight</th>
+              <th class="text-end">Invoice value</th>
+              <th>Balance receipt</th>
+              <th>Dispatch</th>
+              <th>Document</th>
+              <th class="text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% @cis.each do |ci| %>
+              <%
+                pi = ci.pi
+                project = ci.project
+                swift = ci.swift
+                payment_state, payment_label = if swift.blank?
+                  ["unpaid", "No SWIFT"]
+                elsif swift.rejected?
+                  ["rejected", "Rejected"]
+                elsif swift.confirmed?
+                  ["paid", "Paid"]
+                else
+                  ["pending", "Awaiting confirmation"]
+                end
+                currency = pi&.currency.to_s.upcase.presence || "—"
+              %>
+              <tr>
+                <td>
+                  <span class="ci-index__ci-number"><%= ci.number.presence || "Unnumbered" %></span>
+                  <small><%= ci.issue_date&.strftime("%d %b %Y") || "—" %></small>
+                </td>
+                <td>
+                  <span class="ci-index__primary"><%= pi&.number.presence || "—" %></span>
+                  <% if project.present? %>
+                    <small><%= link_to project.number, project_path(project), class: "ci-index__project-link" %></small>
+                  <% end %>
+                </td>
+                <td>
+                  <span class="ci-index__primary"><%= pi&.customer&.nickname.presence || "—" %></span>
+                  <small><%= pi&.product.presence || "—" %></small>
+                </td>
+                <td>
+                  <span class="ci-index__primary"><%= ci.net_weight.present? ? number_with_precision(ci.net_weight, precision: 3, strip_insignificant_zeros: true) : "—" %> MT</span>
+                  <small>Gross: <%= ci.gross_weight.present? ? number_with_precision(ci.gross_weight, precision: 3, strip_insignificant_zeros: true) : "—" %> MT</small>
+                </td>
+                <td class="text-end">
+                  <span class="ci-index__amount"><%= number_with_delimiter(ci.total_price) %></span>
+                  <small><%= currency %></small>
+                  <small>Balance: <%= number_with_delimiter(ci.balance_payment) %></small>
+                </td>
+                <td>
+                  <span class="ci-index__status ci-index__status--<%= payment_state %>"><%= payment_label %></span>
+                  <% if swift.present? %>
+                    <small><%= number_with_delimiter(swift.amount) %> <%= swift.currency.to_s.upcase %></small>
+                  <% end %>
+                </td>
+                <td>
+                  <span class="ci-index__status <%= ci.sent? ? "ci-index__status--sent" : "ci-index__status--not-sent" %>"><%= ci.sent? ? "Sent" : "Not sent" %></span>
+                </td>
+                <td>
+                  <% if ci.document.attached? %>
+                    <%= link_to rails_blob_path(ci.document, disposition: "attachment"), target: "_blank", rel: "noopener", class: "ci-index__document" do %>
+                      <i class="fa-solid fa-paperclip"></i> Open file
+                    <% end %>
+                  <% else %>
+                    <span class="ci-index__missing">No file</span>
+                  <% end %>
+                </td>
+                <td class="text-end">
+                  <div class="ci-index__actions">
+                    <% if can_manage_ci %>
+                      <%= link_to edit_project_ci_path(project, ci), data: { controller: "bs-modal-form" }, title: "Edit CI", class: "ci-index__action" do %>
+                        <i class="fa-solid fa-pen"></i>
+                      <% end %>
+                      <% if swift.blank? %>
+                        <%= link_to new_ci_swift_path(ci), data: { controller: "bs-modal-form" }, title: "Add balance SWIFT", class: "ci-index__action ci-index__action--swift" do %>
+                          <i class="fa-solid fa-money-bill-transfer"></i>
+                        <% end %>
+                      <% end %>
+                      <%= link_to toggle_sent_ci_path(ci), data: { turbo_method: :patch, turbo_confirm: "Change CI sent status?" }, title: (ci.sent? ? "Mark not sent" : "Mark sent"), class: "ci-index__action ci-index__action--send" do %>
+                        <i class="fa-solid fa-paper-plane"></i>
+                      <% end %>
+                    <% end %>
+                  </div>
+                </td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="ci-index__mobile-list d-xl-none">
+        <% @cis.each do |ci| %>
+          <%
+            pi = ci.pi
+            project = ci.project
+            swift = ci.swift
+            payment_state, payment_label = if swift.blank?
+              ["unpaid", "No SWIFT"]
+            elsif swift.rejected?
+              ["rejected", "Rejected"]
+            elsif swift.confirmed?
+              ["paid", "Paid"]
+            else
+              ["pending", "Awaiting confirmation"]
+            end
+            currency = pi&.currency.to_s.upcase.presence || "—"
+          %>
+          <article class="ci-index__mobile-card">
+            <div class="ci-index__mobile-top">
+              <div>
+                <span class="ci-index__mobile-kicker">COMMERCIAL INVOICE</span>
+                <h3><%= ci.number.presence || "Unnumbered CI" %></h3>
+                <small><%= ci.issue_date&.strftime("%d %b %Y") || "No issue date" %></small>
+              </div>
+              <div class="ci-index__mobile-badges">
+                <span class="ci-index__status ci-index__status--<%= payment_state %>"><%= payment_label %></span>
+                <span class="ci-index__status <%= ci.sent? ? "ci-index__status--sent" : "ci-index__status--not-sent" %>"><%= ci.sent? ? "Sent" : "Not sent" %></span>
+              </div>
+            </div>
+
+            <div class="ci-index__mobile-reference">
+              <div><small>PI</small><strong><%= pi&.number.presence || "—" %></strong></div>
+              <div><small>PROJECT</small><strong><%= project&.number.presence || "—" %></strong></div>
+              <div><small>CUSTOMER</small><strong><%= pi&.customer&.nickname.presence || "—" %></strong></div>
+            </div>
+
+            <div class="ci-index__mobile-details">
+              <div><small>Product</small><strong><%= pi&.product.presence || "—" %></strong></div>
+              <div><small>Net / Gross</small><strong><%= ci.net_weight.present? ? number_with_precision(ci.net_weight, precision: 3, strip_insignificant_zeros: true) : "—" %> / <%= ci.gross_weight.present? ? number_with_precision(ci.gross_weight, precision: 3, strip_insignificant_zeros: true) : "—" %> MT</strong></div>
+              <div><small>Invoice total</small><strong class="ci-index__mobile-total"><%= number_with_delimiter(ci.total_price) %> <%= currency %></strong></div>
+              <div><small>Balance</small><strong><%= number_with_delimiter(ci.balance_payment) %> <%= currency %></strong></div>
+            </div>
+
+            <% if swift.present? %>
+              <div class="ci-index__mobile-swift">
+                <i class="fa-solid fa-money-bill-transfer"></i>
+                <span><%= number_with_delimiter(swift.amount) %> <%= swift.currency.to_s.upcase %></span>
+                <span><%= swift.bank&.name || "Bank not specified" %></span>
+              </div>
+            <% end %>
+
+            <div class="ci-index__mobile-footer">
+              <% if ci.document.attached? %>
+                <%= link_to rails_blob_path(ci.document, disposition: "attachment"), target: "_blank", rel: "noopener", class: "ci-index__document" do %>
+                  <i class="fa-solid fa-paperclip"></i> Invoice file
+                <% end %>
+              <% else %>
+                <span class="ci-index__missing">No invoice file</span>
+              <% end %>
+
+              <div class="ci-index__actions">
+                <% if can_manage_ci %>
+                  <%= link_to edit_project_ci_path(project, ci), data: { controller: "bs-modal-form" }, title: "Edit CI", class: "ci-index__action" do %>
+                    <i class="fa-solid fa-pen"></i>
+                  <% end %>
+                  <% if swift.blank? %>
+                    <%= link_to new_ci_swift_path(ci), data: { controller: "bs-modal-form" }, title: "Add balance SWIFT", class: "ci-index__action ci-index__action--swift" do %>
+                      <i class="fa-solid fa-money-bill-transfer"></i>
+                    <% end %>
+                  <% end %>
+                  <%= link_to toggle_sent_ci_path(ci), data: { turbo_method: :patch, turbo_confirm: "Change CI sent status?" }, title: (ci.sent? ? "Mark not sent" : "Mark sent"), class: "ci-index__action ci-index__action--send" do %>
+                    <i class="fa-solid fa-paper-plane"></i>
+                  <% end %>
+                <% end %>
+              </div>
+            </div>
+          </article>
+        <% end %>
+      </div>
+    <% else %>
+      <div class="ci-index__empty">
+        <span><i class="fa-regular fa-file-lines"></i></span>
+        <h3>No commercial invoices found</h3>
+        <p><%= @in_page == "not_sent" ? "There are no unsent invoices matching this search." : "Try a different search. Commercial invoices are created from a project with a PI." %></p>
+        <% if @search.present? %>
+          <%= link_to "Clear search", list_path, class: "btn btn-outline-secondary btn-sm" %>
+        <% end %>
+      </div>
+    <% end %>
+
+    <% if @cis.respond_to?(:total_pages) && @cis.total_pages > 1 %>
+      <div class="ci-index__pagination">
+        <%= paginate @cis, params: { sort_by: @sort_by, search: @search.presence } %>
+      </div>
+    <% end %>
+  </section>
 </div>
