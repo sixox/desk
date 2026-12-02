@@ -1,13 +1,26 @@
-<div class="page-header">
-  <div>
-    <h1>Edit Customer</h1>
-    <p class="subtitle"><%= @customer.nickname.titleize %></p>
-  </div>
-</div>
+<div class="customer-form-page">
+  <div class="page-header customer-form-page__header">
+    <div>
+      <div class="customer-form-page__eyebrow">
+        <%= link_to "Customers", customers_path %> /
+        <%= @customer.nickname.presence || "Customer ##{@customer.id}" %>
+      </div>
+      <h1>Edit Customer</h1>
+      <p class="subtitle">
+        Update the identity and company information for this customer.
+      </p>
+    </div>
 
-<section class="m-card">
-  <%= render "form",
-    customer: @customer,
-    in_modal: false,
-    cancel_path: customer_path(@customer) %>
-</section>
+    <span class="date-chip">
+      <i class="fa-regular fa-calendar"></i>
+      <%= Date.current.strftime("%d %B %Y") %>
+    </span>
+  </div>
+
+  <section class="m-card customer-form-page__panel">
+    <%= render "form",
+      customer: @customer,
+      in_modal: false,
+      cancel_path: customer_path(@customer) %>
+  </section>
+</div>

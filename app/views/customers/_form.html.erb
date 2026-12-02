@@ -1,30 +1,43 @@
-
 <%
   in_modal = local_assigns.fetch(:in_modal, true)
   cancel_path = local_assigns[:cancel_path] || customers_path
-  form_css_class = in_modal ? "erp-modal__form" : "erp-form"
+  form_css_class = [
+    (in_modal ? "erp-modal__form" : "erp-form"),
+    "customer-form"
+  ].join(" ")
 %>
 
 <%= form_with(
   model: customer,
-  html: {
-    class: form_css_class
-  }
+  html: { class: form_css_class }
 ) do |f| %>
 
-  <div class="<%= in_modal ? 'modal-body' : 'card-body' %> erp-form__body">
+  <div class="<%= in_modal ? 'modal-body' : 'card-body' %> erp-form__body customer-form__body">
 
     <%= render "shared/forms/errors", object: customer %>
 
-    <section class="erp-form__section">
+    <div class="customer-form__intro">
+      <div class="customer-form__intro-icon">
+        <i class="fa-solid fa-address-card"></i>
+      </div>
 
+      <div>
+        <strong>
+          <%= customer.persisted? ? "Customer profile" : "New customer profile" %>
+        </strong>
+        <p>
+          Keep the registered name, short display name and company information consistent.
+        </p>
+      </div>
+    </div>
+
+    <section class="erp-form__section customer-form__section">
       <%= render "shared/forms/section_heading",
-        icon: "fa-address-card",
+        icon: "fa-user-tie",
         title: "Customer Identity",
-        description: "Enter the customer's official and business information." %>
+        description: "These details are used throughout projects, invoices and customer reports." %>
 
       <div class="row g-3">
-
         <div class="col-12">
           <%= render "shared/forms/field",
             form: f,
@@ -33,44 +46,46 @@
             required: true,
             hint: "Official or registered customer name.",
             input_options: {
-              placeholder: "Enter full name",
+              placeholder: "Enter the customer's full name",
               autocomplete: "name",
               autofocus: true
             } %>
         </div>
 
-        <div class="col-md-6">
+        <div class="col-12 col-md-6">
           <%= render "shared/forms/field",
             form: f,
             attribute: :nickname,
-            label: "Nickname",
+            label: "Display name",
             required: true,
-            hint: "Short name used throughout Desk.",
+            hint: "Short name displayed in Desk lists and project pages.",
             input_options: {
               placeholder: "e.g. ABC Trading"
             } %>
         </div>
 
-        <div class="col-md-6">
+        <div class="col-12 col-md-6">
           <%= render "shared/forms/field",
             form: f,
             attribute: :company,
             label: "Company",
             required: true,
-            hint: "Customer's company or organization.",
+            hint: "Registered company or organization.",
             input_options: {
-              placeholder: "Enter company name"
+              placeholder: "Enter company name",
+              autocomplete: "organization"
             } %>
         </div>
-
       </div>
-
     </section>
 
     <% if customer.persisted? %>
-      <div class="small text-body-secondary">
-        <i class="fa-solid fa-calendar-plus me-1"></i>
-        Registered on <%= l(customer.created_at.to_date, format: :long) %>
+      <div class="customer-form__meta">
+        <i class="fa-regular fa-calendar-plus"></i>
+        <span>
+          Customer registered
+          <strong><%= l(customer.created_at.to_date, format: :long) %></strong>
+        </span>
       </div>
     <% end %>
 

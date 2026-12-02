@@ -1,4 +1,3 @@
-
 <%
   customer_pis = customer.pis.to_a
 
@@ -11,108 +10,106 @@
     customer_cis.filter_map(&:project)
   ).uniq(&:id)
 
-  latest_records = [
-    customer,
-    *customer_pis,
-    *customer_cis,
-    *customer_projects
-  ]
-
-  last_activity = latest_records
-    .filter_map(&:updated_at)
-    .max
+  last_activity = [
+    customer.updated_at,
+    *customer_pis.filter_map(&:updated_at),
+    *customer_cis.filter_map(&:updated_at),
+    *customer_projects.filter_map(&:updated_at)
+  ].compact.max
 
   customer_currencies = customer_pis
     .filter_map { |pi| pi.currency.presence }
     .uniq
+
+  customer_label = customer.nickname.presence || customer.name.presence || "Customer"
+  customer_initial = customer_label.first.to_s.upcase
 %>
 
-<tr id="customer_item_<%= customer.id %>">
+<div class="col-12 col-md-6 col-xxl-4" id="customer_item_<%= customer.id %>">
+  <article class="customer-card h-100">
 
-  <td>
-    <div class="d-flex align-items-center gap-3">
-
-      <div class="rounded-circle bg-primary-subtle text-primary d-flex align-items-center justify-content-center fw-semibold flex-shrink-0"
-           style="width: 39px; height: 39px;">
-
-        <%= (customer.nickname.presence || customer.name.presence || "C").first.upcase %>
-
-      </div>
-
-      <div class="min-width-0">
-
-        <%= link_to(
-          customer.nickname.presence&.titleize || customer.name,
-          customer_path(customer),
-          class: "fw-semibold text-body text-decoration-none"
-        ) %>
-
-        <div class="small text-body-secondary">
-          <%= customer.company.presence || "No company recorded" %>
+    <div class="customer-card__top">
+      <div class="customer-card__identity">
+        <div class="customer-card__avatar">
+          <%= customer_initial %>
         </div>
 
+        <div class="customer-card__identity-text">
+          <%= link_to(
+            customer_label.titleize,
+            customer_path(customer),
+            class: "customer-card__name"
+          ) %>
+
+          <div class="customer-card__company">
+            <i class="fa-solid fa-building me-1"></i>
+            <%= customer.company.presence || "No company recorded" %>
+          </div>
+        </div>
       </div>
 
+      <% if current_user.sales? %>
+        <%= link_to edit_customer_path(customer),
+          class: "customer-card__edit",
+          title: "Edit customer",
+          aria: { label: "Edit #{customer_label}" },
+          data: { controller: "bs-modal-form" } do %>
+          <i class="fa-solid fa-pen"></i>
+        <% end %>
+      <% end %>
     </div>
-  </td>
 
-  <td class="text-center">
-    <span class="fw-semibold"><%= customer_projects.size %></span>
-  </td>
+    <div class="customer-card__metrics">
+      <div class="customer-card__metric">
+        <strong><%= number_with_delimiter(customer_projects.size) %></strong>
+        <span>Projects</span>
+      </div>
 
-  <td class="text-center">
-    <span class="fw-semibold"><%= customer_pis.size %></span>
-  </td>
+      <div class="customer-card__metric">
+        <strong><%= number_with_delimiter(customer_pis.size) %></strong>
+        <span>Proforma</span>
+      </div>
 
-  <td class="text-center">
-    <span class="fw-semibold"><%= customer_cis.size %></span>
-  </td>
-
-  <td>
-    <div class="d-flex flex-wrap gap-1">
-
-      <% customer_currencies.each do |currency| %>
-        <span class="badge bg-secondary-subtle text-secondary">
-          <%= currency.titleize %>
-        </span>
-      <% end %>
-
-      <% if customer_currencies.empty? %>
-        <span class="text-body-secondary small">—</span>
-      <% end %>
-
+      <div class="customer-card__metric">
+        <strong><%= number_with_delimiter(customer_cis.size) %></strong>
+        <span>Commercial</span>
+      </div>
     </div>
-  </td>
 
-  <td class="small text-body-secondary text-nowrap">
-    <% if last_activity.present? %>
-      <%= time_ago_in_words(last_activity) %> ago
-    <% else %>
-      —
-    <% end %>
-  </td>
+    <div class="customer-card__details">
+      <div class="customer-card__detail">
+        <span>Account owner</span>
+        <strong><%= customer.user&.name.presence || "—" %></strong>
+      </div>
 
-  <td class="small">
-    <%= customer.user&.name || "—" %>
-  </td>
+      <div class="customer-card__detail">
+        <span>Last activity</span>
+        <strong>
+          <% if last_activity.present? %>
+            <%= time_ago_in_words(last_activity) %> ago
+          <% else %>
+            No activity
+          <% end %>
+        </strong>
+      </div>
+    </div>
 
-  <td class="text-end text-nowrap">
+    <div class="customer-card__bottom">
+      <div class="customer-card__currencies">
+        <% customer_currencies.each do |currency| %>
+          <span><%= currency.titleize %></span>
+        <% end %>
 
-    <%= link_to customer_path(customer),
-      class: "btn btn-sm btn-light border",
-      title: "Customer 360" do %>
-      <i class="fa-solid fa-arrow-up-right-from-square"></i>
-    <% end %>
+        <% if customer_currencies.empty? %>
+          <span class="customer-card__no-currency">No currency activity</span>
+        <% end %>
+      </div>
 
-    <% if current_user.sales? %>
-      <%= link_to edit_customer_path(customer),
-        class: "btn btn-sm btn-light border",
-        title: "Edit customer",
-        data: { controller: "bs-modal-form" } do %>
-        <i class="fa-solid fa-pen"></i>
+      <%= link_to customer_path(customer), class: "customer-card__open" do %>
+        Customer 360
+        <i class="fa-solid fa-arrow-up-right-from-square"></i>
       <% end %>
-    <% end %>
+    </div>
 
-  </td>
-
-</tr>
+  </article>
+</div>

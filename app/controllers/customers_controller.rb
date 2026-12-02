@@ -1,11 +1,33 @@
 class CustomersController < ApplicationController
   before_action :authenticate_user!
-before_action :set_customer, only: %i[show edit update destroy]
-before_action :authorize_customer_access!, only: %i[index show]
-before_action :authorize_customer_management!, only: %i[new create edit update destroy]
 
-  
+  before_action :authorize_customer_access!, only: %i[index show]
+  before_action :authorize_customer_management!, only: %i[new create edit update destroy]
+  before_action :set_customer, only: %i[show edit update destroy]
+
   def index
+    @search = params[:q].to_s.strip
+    @sort = %w[name recent].include?(params[:sort].to_s) ? params[:sort] : "name"
+
+    # Portfolio KPIs are global and do not change when the directory is filtered.
+    @customer_count = Customer.count
+
+    pi_project_customers = Customer.where(
+      id: Pi.where.not(project_id: nil).select(:customer_id)
+    )
+
+    ci_project_customers = Customer.where(
+      id: Pi.joins(:cis)
+            .where.not(cis: { project_id: nil })
+            .select(:customer_id)
+    )
+
+    @customers_with_projects_count =
+      pi_project_customers.or(ci_project_customers).distinct.count
+
+    @customer_pi_count = Pi.count
+    @customer_ci_count = Ci.count
+
     customers = Customer.includes(
       :user,
       pis: [
@@ -14,30 +36,27 @@ before_action :authorize_customer_management!, only: %i[new create edit update d
       ]
     )
 
-    search = params[:q].to_s.strip
-
-    if search.present?
-      term = "%#{Customer.sanitize_sql_like(search.downcase)}%"
+    if @search.present?
+      term = "%#{Customer.sanitize_sql_like(@search.downcase)}%"
 
       customers = customers.where(
-        "LOWER(customers.name) LIKE :term OR " \
-        "LOWER(customers.nickname) LIKE :term OR " \
-        "LOWER(customers.company) LIKE :term",
+        "LOWER(COALESCE(customers.name, '')) LIKE :term OR " \
+        "LOWER(COALESCE(customers.nickname, '')) LIKE :term OR " \
+        "LOWER(COALESCE(customers.company, '')) LIKE :term",
         term: term
       )
     end
 
     customers =
-      if params[:sort] == "recent"
-        customers.order(updated_at: :desc)
+      if @sort == "recent"
+        customers.order(updated_at: :desc, nickname: :asc)
       else
-        customers.order(:nickname)
+        customers.order(Arel.sql("LOWER(customers.nickname) ASC"), id: :asc)
       end
 
-    @customers = customers.to_a
-    @customer_count = @customers.size
+    @filtered_customer_count = customers.count
+    @customers = customers.page(params[:page]).per(24)
   end
-
 
   def show
     @overview = Customer360::Overview.new(@customer)
@@ -50,13 +69,11 @@ before_action :authorize_customer_management!, only: %i[new create edit update d
   def edit
   end
 
-  
   def create
     @customer = current_user.customers.new(customer_params)
 
     respond_to do |format|
       if @customer.save
-
         format.turbo_stream do
           render turbo_stream: [
             turbo_stream.prepend(
@@ -76,9 +93,7 @@ before_action :authorize_customer_management!, only: %i[new create edit update d
         format.html do
           redirect_to customers_path, notice: "Customer created successfully."
         end
-
       else
-
         format.turbo_stream do
           render turbo_stream: [
             turbo_stream.replace(
@@ -107,49 +122,33 @@ before_action :authorize_customer_management!, only: %i[new create edit update d
         format.html do
           render :new, status: :unprocessable_entity
         end
-
       end
     end
   end
 
-
-
-
   def update
     respond_to do |format|
       if @customer.update(customer_params)
-
         format.turbo_stream do
           render turbo_stream: [
-            # Refresh the customer row when editing from the index.
             turbo_stream.replace(
               "customer_item_#{@customer.id}",
               partial: "customers/customer",
               locals: { customer: @customer }
             ),
-
-            # Refresh Customer 360 header when editing from its show page.
             turbo_stream.update(
               "customer-show-title",
-              @customer.name.presence || @customer.nickname.titleize
+              @customer.name.presence || @customer.nickname.to_s.titleize
             ),
-
             turbo_stream.update(
               "customer-show-subtitle",
               "#{@customer.company.presence || 'Individual customer'} · #{@customer.nickname}"
             ),
-
-            # Show success message.
             turbo_stream.update(
               "notices",
               partial: "shared/notices",
-              locals: {
-                notice: "Customer updated successfully."
-              }
+              locals: { notice: "Customer updated successfully." }
             ),
-
-            # Remove modal contents. The bs-modal Stimulus controller
-            # hides the Bootstrap modal when its element disconnects.
             turbo_stream.update("remote_modal", "")
           ]
         end
@@ -158,9 +157,7 @@ before_action :authorize_customer_management!, only: %i[new create edit update d
           redirect_to customer_path(@customer),
                       notice: "Customer updated successfully."
         end
-
       else
-
         format.turbo_stream do
           render turbo_stream: [
             turbo_stream.replace(
@@ -178,13 +175,10 @@ before_action :authorize_customer_management!, only: %i[new create edit update d
                 }
               }
             ),
-
             turbo_stream.update(
               "notices",
               partial: "shared/notices",
-              locals: {
-                alert: "Please correct the customer information."
-              }
+              locals: { alert: "Please correct the customer information." }
             )
           ], status: :unprocessable_entity
         end
@@ -192,17 +186,16 @@ before_action :authorize_customer_management!, only: %i[new create edit update d
         format.html do
           render :edit, status: :unprocessable_entity
         end
-
       end
     end
   end
 
-
-
   def destroy
     respond_to do |format|
       @customer.destroy
-      format.turbo_stream { render turbo_stream: turbo_stream.remove("customer_item_#{@customer.id}") }
+      format.turbo_stream do
+        render turbo_stream: turbo_stream.remove("customer_item_#{@customer.id}")
+      end
     end
   end
 
@@ -216,12 +209,6 @@ before_action :authorize_customer_management!, only: %i[new create edit update d
     params.require(:customer).permit(:name, :nickname, :company)
   end
 
-  def total_invoices_dirham(customer)
-    dollar_to_dirham = 3.67
-    customer.sum_of_cis_without_swift[:dirham].to_i + (customer.sum_of_cis_without_swift[:dollar].to_i * dollar_to_dirham)
-  end
-
-  
   def authorize_customer_access!
     return if current_user.is_manager || current_user.sales?
 
@@ -235,6 +222,4 @@ before_action :authorize_customer_management!, only: %i[new create edit update d
     redirect_to customers_path,
                 alert: "You are not authorized to manage customers."
   end
-
-
 end

@@ -1,205 +1,186 @@
-
 <% if current_user.is_manager || current_user.sales? %>
+  <div class="customer-index-dashboard">
 
-  <div class="page-header">
-
-    <div>
-      <h1>Customers</h1>
-
-      <p class="subtitle">
-        Customer relationships, projects, and commercial activity.
-      </p>
-    </div>
-
-    <% if current_user.sales? %>
-      <%= link_to new_customer_path,
-        class: "btn btn-primary",
-        data: { controller: "bs-modal-form" } do %>
-
-        <i class="fa-solid fa-plus me-1"></i>
-        New Customer
-
-      <% end %>
-    <% end %>
-
-  </div>
-
-  <!-- CUSTOMER SUMMARY -->
-
-  <div class="row row-tight mb-3">
-
-    <div class="col-6 col-xl-3">
-      <article class="stat-card">
-        <div class="stat-card__head">
-          <p class="stat-card__label">Customers</p>
-          <span class="stat-card__icon stat-card__icon--c1">
-            <i class="fa-solid fa-users"></i>
-          </span>
-        </div>
-        <p class="stat-card__value">
-          <%= number_with_delimiter(@customer_count) %>
-        </p>
-      </article>
-    </div>
-
-    <div class="col-6 col-xl-3">
-      <article class="stat-card">
-        <div class="stat-card__head">
-          <p class="stat-card__label">Customers with Projects</p>
-          <span class="stat-card__icon stat-card__icon--c2">
-            <i class="fa-solid fa-folder-open"></i>
-          </span>
-        </div>
-        <p class="stat-card__value">
-          <%= @customers.count do |customer| %>
-            <%= customer.pis.any?(&:project_id) %>
-          <% end %>
-        </p>
-      </article>
-    </div>
-
-    <div class="col-6 col-xl-3">
-      <article class="stat-card">
-        <div class="stat-card__head">
-          <p class="stat-card__label">Proforma Invoices</p>
-          <span class="stat-card__icon stat-card__icon--c3">
-            <i class="fa-solid fa-file-invoice"></i>
-          </span>
-        </div>
-        <p class="stat-card__value">
-          <%= @customers.sum { |customer| customer.pis.size } %>
-        </p>
-      </article>
-    </div>
-
-    <div class="col-6 col-xl-3">
-      <article class="stat-card">
-        <div class="stat-card__head">
-          <p class="stat-card__label">Commercial Invoices</p>
-          <span class="stat-card__icon stat-card__icon--c4">
-            <i class="fa-solid fa-file-invoice-dollar"></i>
-          </span>
-        </div>
-        <p class="stat-card__value">
-          <%= @customers.sum { |customer| customer.pis.sum { |pi| pi.cis.size } } %>
-        </p>
-      </article>
-    </div>
-
-  </div>
-
-  <!-- CUSTOMER DIRECTORY -->
-
-  <section class="m-card">
-
-    <header class="m-card__header">
+    <div class="page-header customer-index-dashboard__header">
       <div>
-        <h2 class="m-card__title">Customer Directory</h2>
-        <p class="m-card__subtitle">
-          Search and access customer business history.
+        <div class="customer-index-dashboard__eyebrow">Sales · CRM</div>
+        <h1>Customer Portfolio</h1>
+        <p class="subtitle">
+          Customer relationships, projects and commercial activity in one place.
         </p>
       </div>
 
-      <span class="badge bg-primary-subtle text-primary">
-        <%= @customer_count %> records
-      </span>
-    </header>
+      <div class="customer-index-dashboard__header-actions">
+        <span class="date-chip">
+          <i class="fa-regular fa-calendar"></i>
+          <%= Date.current.strftime("%A, %d %B %Y") %>
+        </span>
 
-    <div class="mb-3">
-
-      <%= form_with url: customers_path,
-        method: :get,
-        local: true,
-        class: "row g-2 align-items-end" do |f| %>
-
-        <div class="col-12 col-md-7 col-lg-8">
-
-          <%= f.label :q, "Search customers", class: "form-label small" %>
-
-          <%= f.search_field :q,
-            value: params[:q],
-            class: "form-control",
-            placeholder: "Name, nickname or company..." %>
-
-        </div>
-
-        <div class="col-8 col-md-3">
-
-          <%= f.label :sort, "Sort by", class: "form-label small" %>
-
-          <%= f.select :sort,
-            options_for_select(
-              [
-                ["Name", "name"],
-                ["Recently updated", "recent"]
-              ],
-              params[:sort].presence || "name"
-            ),
-            {},
-            class: "form-select" %>
-
-        </div>
-
-        <div class="col-4 col-md-2 d-flex gap-2">
-
-          <%= f.submit "Search",
-            class: "btn btn-primary flex-grow-1" %>
-
-          <%= link_to customers_path,
-            class: "btn btn-light border",
-            title: "Clear filters" do %>
-            <i class="fa-solid fa-rotate-left"></i>
+        <% if current_user.sales? %>
+          <%= link_to new_customer_path,
+            class: "btn btn-primary",
+            data: { controller: "bs-modal-form" } do %>
+            <i class="fa-solid fa-plus me-1"></i>
+            New Customer
           <% end %>
+        <% end %>
+      </div>
+    </div>
 
+    <div class="row row-tight customer-index-dashboard__stats mb-3">
+      <% [
+        {
+          label: "Total Customers",
+          value: @customer_count,
+          icon: "fa-users",
+          color: "c1",
+          note: "Registered customer accounts"
+        },
+        {
+          label: "With Projects",
+          value: @customers_with_projects_count,
+          icon: "fa-folder-open",
+          color: "c2",
+          note: "Customers linked to projects"
+        },
+        {
+          label: "Proforma Invoices",
+          value: @customer_pi_count,
+          icon: "fa-file-invoice",
+          color: "c3",
+          note: "Across the customer portfolio"
+        },
+        {
+          label: "Commercial Invoices",
+          value: @customer_ci_count,
+          icon: "fa-file-invoice-dollar",
+          color: "c4",
+          note: "Across the customer portfolio"
+        }
+      ].each do |item| %>
+
+        <div class="col-6 col-xl-3">
+          <article class="stat-card h-100">
+            <div class="stat-card__head">
+              <p class="stat-card__label"><%= item[:label] %></p>
+              <span class="stat-card__icon stat-card__icon--<%= item[:color] %>">
+                <i class="fa-solid <%= item[:icon] %>"></i>
+              </span>
+            </div>
+
+            <p class="stat-card__value">
+              <%= number_with_delimiter(item[:value]) %>
+            </p>
+
+            <p class="stat-card__delta"><%= item[:note] %></p>
+          </article>
         </div>
 
       <% end %>
-
     </div>
 
-    <div class="table-responsive">
+    <section class="m-card customer-directory-panel">
+      <header class="m-card__header customer-directory-panel__header">
+        <div>
+          <h2 class="m-card__title">
+            <i class="fa-solid fa-address-book me-2"></i>
+            Customer Directory
+          </h2>
+          <p class="m-card__subtitle">
+            Search customers and open their complete business profile.
+          </p>
+        </div>
 
-      <table class="table table-hover align-middle mb-0">
+        <span class="customer-directory-panel__count">
+          <strong><%= number_with_delimiter(@filtered_customer_count) %></strong>
+          <span>of <%= number_with_delimiter(@customer_count) %> customers</span>
+        </span>
+      </header>
 
-        <thead>
-          <tr>
-            <th>Customer</th>
-            <th class="text-center">Projects</th>
-            <th class="text-center">PIs</th>
-            <th class="text-center">CIs</th>
-            <th>Currencies</th>
-            <th>Last activity</th>
-            <th>Owner</th>
-            <th class="text-end">Actions</th>
-          </tr>
-        </thead>
+      <div class="customer-directory-toolbar">
+        <%= form_with url: customers_path,
+          method: :get,
+          local: true,
+          class: "customer-directory-search" do |f| %>
 
-        <tbody id="customer_items">
+          <div class="customer-directory-search__query">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <%= f.search_field :q,
+              value: @search,
+              class: "form-control",
+              placeholder: "Search by customer, nickname or company...",
+              autocomplete: "off",
+              aria: { label: "Search customers" } %>
+          </div>
 
+          <div class="customer-directory-search__sort">
+            <%= f.select :sort,
+              options_for_select(
+                [
+                  ["Name A–Z", "name"],
+                  ["Recently updated", "recent"]
+                ],
+                @sort
+              ),
+              {},
+              class: "form-select",
+              aria: { label: "Sort customers" } %>
+          </div>
+
+          <button type="submit" class="btn btn-primary">
+            <i class="fa-solid fa-filter me-1"></i>
+            Apply
+          </button>
+
+          <% if @search.present? || @sort != "name" %>
+            <%= link_to customers_path,
+              class: "btn btn-light border",
+              title: "Clear filters" do %>
+              <i class="fa-solid fa-rotate-left"></i>
+              <span class="d-sm-none ms-1">Reset</span>
+            <% end %>
+          <% end %>
+        <% end %>
+      </div>
+
+      <% if @customers.any? %>
+        <div id="customer_items" class="row g-3 customer-directory-grid">
           <% @customers.each do |customer| %>
             <%= render "customers/customer", customer: customer %>
           <% end %>
+        </div>
 
-          <% if @customers.empty? %>
-            <tr>
-              <td colspan="8" class="text-center py-5">
+        <% if @customers.respond_to?(:total_pages) && @customers.total_pages > 1 %>
+          <div class="customer-directory-pagination">
+            <%= paginate @customers, params: { q: @search.presence, sort: @sort } %>
+          </div>
+        <% end %>
+      <% else %>
+        <div class="customer-directory-empty">
+          <div class="customer-directory-empty__icon">
+            <i class="fa-solid fa-users"></i>
+          </div>
 
-                <i class="fa-solid fa-users fs-3 text-body-secondary"></i>
+          <h3><%= @search.present? ? "No matching customers" : "No customers yet" %></h3>
 
-                <p class="text-body-secondary mt-2 mb-0">
-                  No customers found.
-                </p>
+          <p>
+            <% if @search.present? %>
+              Try another name or company, or clear the search to see everyone.
+            <% else %>
+              Customer accounts will appear here when they are registered.
+            <% end %>
+          </p>
 
-              </td>
-            </tr>
+          <% if @search.present? %>
+            <%= link_to "Clear search", customers_path, class: "btn btn-light border btn-sm" %>
+          <% elsif current_user.sales? %>
+            <%= link_to "Create first customer",
+              new_customer_path,
+              class: "btn btn-primary btn-sm",
+              data: { controller: "bs-modal-form" } %>
           <% end %>
-
-        </tbody>
-
-      </table>
-
-    </div>
-
-  </section>
-
+        </div>
+      <% end %>
+    </section>
+  </div>
 <% end %>

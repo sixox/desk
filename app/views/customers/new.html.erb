@@ -1,13 +1,23 @@
-<div class="page-header">
-  <div>
-    <h1>New Customer</h1>
-    <p class="subtitle">Register a new customer.</p>
-  </div>
-</div>
+<div class="customer-form-page">
+  <div class="page-header customer-form-page__header">
+    <div>
+      <div class="customer-form-page__eyebrow">
+        <%= link_to "Customers", customers_path %> / New
+      </div>
+      <h1>New Customer</h1>
+      <p class="subtitle">Register a customer in your business directory.</p>
+    </div>
 
-<section class="m-card">
-  <%= render "form",
-    customer: @customer,
-    in_modal: false,
-    cancel_path: customers_path %>
-</section>
+    <span class="date-chip">
+      <i class="fa-regular fa-calendar"></i>
+      <%= Date.current.strftime("%d %B %Y") %>
+    </span>
+  </div>
+
+  <section class="m-card customer-form-page__panel">
+    <%= render "form",
+      customer: @customer,
+      in_modal: false,
+      cancel_path: customers_path %>
+  </section>
+</div>
