@@ -7,3 +7,128 @@
 @import 'cooladmin_forms';
 @import 'payment_orders';
 @import 'payment_orders_ledger';
+
+
+/* ==========================================================
+   GLOBAL MODAL SCROLLING
+   Desktop, tablet and mobile
+   ========================================================== */
+
+#bsTurboModal.erp-modal {
+
+  --modal-vertical-space: 32px;
+
+  .modal-dialog {
+    max-height: calc(100vh - var(--modal-vertical-space));
+    max-height: calc(100dvh - var(--modal-vertical-space));
+  }
+
+  .modal-content {
+    display: flex;
+    flex-direction: column;
+
+    min-height: 0;
+
+    max-height: calc(100vh - var(--modal-vertical-space));
+    max-height: calc(100dvh - var(--modal-vertical-space));
+
+    overflow: hidden;
+  }
+
+  .modal-content > form {
+    display: flex;
+    flex-direction: column;
+
+    flex: 1 1 auto;
+
+    min-height: 0;
+    min-width: 0;
+
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+
+  .modal-content > .modal-body,
+  .modal-content > form > .modal-body,
+  .modal-content > form > .erp-form__body,
+  .modal-content > form > .po-form__body {
+
+    flex: 1 1 auto;
+
+    min-height: 0;
+    min-width: 0;
+    max-height: none;
+
+    overflow-y: auto;
+    overflow-x: hidden;
+
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+
+    overflow-wrap: anywhere;
+  }
+
+  .modal-header,
+  .modal-footer,
+  .erp-form__actions {
+    flex: 0 0 auto;
+  }
+
+  .modal-footer,
+  .erp-form__actions {
+    flex-wrap: wrap;
+  }
+
+}
+
+
+/* ==========================================================
+   MOBILE MODALS
+   ========================================================== */
+
+@media (max-width: 767.98px) {
+
+  #bsTurboModal.erp-modal {
+
+    --modal-vertical-space: 12px;
+
+    .modal-dialog {
+      width: calc(100% - 12px);
+      max-width: calc(100% - 12px);
+      margin: 6px auto;
+    }
+
+    .modal-dialog-centered {
+      min-height: calc(100vh - 12px);
+      min-height: calc(100dvh - 12px);
+    }
+
+    .modal-content {
+      border-radius: 10px;
+    }
+
+    .modal-header {
+      padding: 12px 14px;
+    }
+
+    .modal-body,
+    .erp-form__body,
+    .po-form__body {
+      padding: 14px;
+    }
+
+    .modal-footer,
+    .erp-form__actions {
+      padding: 10px 12px;
+    }
+
+    input,
+    select,
+    textarea {
+      max-width: 100%;
+      min-width: 0;
+    }
+
+  }
+
+}
