@@ -10,123 +10,293 @@
 
 
 /* ==========================================================
-   GLOBAL MODAL SCROLLING
-   Desktop, tablet and mobile
+   GLOBAL MODAL SYSTEM
+
+   One scrolling area for the entire modal.
+   All form fields and action buttons must remain accessible.
    ========================================================== */
 
 #bsTurboModal.erp-modal {
 
-  --modal-vertical-space: 32px;
+  position: fixed;
+  inset: 0;
 
-  .modal-dialog {
-    max-height: calc(100vh - var(--modal-vertical-space));
-    max-height: calc(100dvh - var(--modal-vertical-space));
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+
+  max-height: none;
+
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+
+
+  /* Dialog must grow with its content */
+
+  .modal-dialog,
+  .modal-dialog-centered,
+  .modal-dialog-scrollable {
+
+    display: block;
+
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+
+    margin: 16px auto;
   }
+
+
+  /* Remove fixed-height and clipping restrictions */
 
   .modal-content {
-    display: flex;
-    flex-direction: column;
 
-    min-height: 0;
+    display: block;
 
-    max-height: calc(100vh - var(--modal-vertical-space));
-    max-height: calc(100dvh - var(--modal-vertical-space));
+    width: 100%;
+    height: auto !important;
 
-    overflow: hidden;
+    min-height: 0 !important;
+    max-height: none !important;
+
+    overflow: visible !important;
+
+    border-radius: 14px;
   }
+
+
+  /* Forms must grow naturally */
 
   .modal-content > form {
-    display: flex;
-    flex-direction: column;
 
-    flex: 1 1 auto;
+    display: block;
 
-    min-height: 0;
+    width: 100%;
+    height: auto !important;
+
     min-width: 0;
+    min-height: 0 !important;
+    max-height: none !important;
 
-    overflow-y: auto;
-    overflow-x: hidden;
+    overflow: visible !important;
+
   }
 
-  .modal-content > .modal-body,
-  .modal-content > form > .modal-body,
-  .modal-content > form > .erp-form__body,
-  .modal-content > form > .po-form__body {
 
-    flex: 1 1 auto;
+  /* Remove all nested scrolling areas */
 
-    min-height: 0;
+  .modal-body,
+  .erp-form__body,
+  .po-form__body {
+
+    height: auto !important;
+
     min-width: 0;
+    min-height: 0 !important;
+    max-height: none !important;
+
+    overflow: visible !important;
+
+    overscroll-behavior: auto;
+    overflow-wrap: anywhere;
+
+  }
+
+
+  /* Header */
+
+  .modal-header {
+
+    flex-shrink: 0;
+
+    position: relative;
+
+    border-radius: 14px 14px 0 0;
+
+  }
+
+  .modal-header .btn-close {
+    flex-shrink: 0;
+  }
+
+
+  /* Footer and action buttons */
+
+  .modal-footer,
+  .erp-form__actions,
+  .po-form__footer {
+
+    position: relative;
+
+    flex-shrink: 0;
+
+    height: auto;
     max-height: none;
 
-    overflow-y: auto;
-    overflow-x: hidden;
-
-    -webkit-overflow-scrolling: touch;
-    overscroll-behavior-y: contain;
-
-    overflow-wrap: anywhere;
-  }
-
-  .modal-header,
-  .modal-footer,
-  .erp-form__actions {
-    flex: 0 0 auto;
-  }
-
-  .modal-footer,
-  .erp-form__actions {
     flex-wrap: wrap;
+
+    overflow: visible;
+
+    border-radius: 0 0 14px 14px;
+
+  }
+
+  .erp-form__actions-buttons {
+
+    display: flex;
+    flex-wrap: wrap;
+
+    max-width: 100%;
+
+  }
+
+
+  /* Prevent wide form fields from breaking the layout */
+
+  input,
+  select,
+  textarea,
+  .form-control,
+  .form-select,
+  .input-group {
+
+    min-width: 0;
+    max-width: 100%;
+
   }
 
 }
 
 
 /* ==========================================================
-   MOBILE MODALS
+   MOBILE & TABLET
+   ========================================================== */
+
+@media (max-width: 991.98px) {
+
+  #bsTurboModal.erp-modal {
+
+    .modal-dialog {
+
+      width: calc(100% - 16px) !important;
+      max-width: calc(100% - 16px) !important;
+
+      margin: 8px auto;
+
+      margin-bottom: calc(
+        24px + env(safe-area-inset-bottom, 0px)
+      );
+
+    }
+
+  }
+
+}
+
+
+/* ==========================================================
+   MOBILE PHONES
    ========================================================== */
 
 @media (max-width: 767.98px) {
 
   #bsTurboModal.erp-modal {
 
-    --modal-vertical-space: 12px;
-
     .modal-dialog {
-      width: calc(100% - 12px);
-      max-width: calc(100% - 12px);
-      margin: 6px auto;
-    }
 
-    .modal-dialog-centered {
-      min-height: calc(100vh - 12px);
-      min-height: calc(100dvh - 12px);
+      width: calc(100% - 12px) !important;
+      max-width: calc(100% - 12px) !important;
+
+      margin: 6px auto;
+
+      margin-bottom: calc(
+        24px + env(safe-area-inset-bottom, 0px)
+      );
+
     }
 
     .modal-content {
       border-radius: 10px;
     }
 
+
     .modal-header {
+
       padding: 12px 14px;
+
     }
 
     .modal-body,
     .erp-form__body,
     .po-form__body {
+
       padding: 14px;
+
     }
+
+
+    /* Comfortable mobile input sizes.
+       Prevents automatic zoom on iPhone. */
+
+    input:not([type="checkbox"]):not([type="radio"]),
+    select,
+    textarea,
+    .form-control,
+    .form-select {
+
+      font-size: 16px !important;
+
+    }
+
+
+    /* Long forms use one column */
+
+    .po-form__grid {
+
+      grid-template-columns: minmax(0, 1fr);
+
+    }
+
+
+    /* Keep all buttons reachable */
 
     .modal-footer,
-    .erp-form__actions {
-      padding: 10px 12px;
+    .erp-form__actions,
+    .po-form__footer {
+
+      display: flex;
+
+      flex-wrap: wrap;
+
+      gap: 8px;
+
+      padding: 12px;
+
     }
 
-    input,
-    select,
-    textarea {
+    .modal-footer .btn,
+    .erp-form__actions .btn,
+    .po-form__footer .btn {
+
+      min-height: 44px;
+
       max-width: 100%;
-      min-width: 0;
+
+      white-space: normal;
+
+    }
+
+    .erp-form__actions-buttons {
+
+      width: 100%;
+
+      justify-content: flex-end;
+
+      flex-wrap: wrap;
+
     }
 
   }
