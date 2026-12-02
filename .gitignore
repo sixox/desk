@@ -46,5 +46,3 @@
 Gemfile
 Gemfile.lock
 /config/database.yml
-# macOS Finder files
-.DS_Store
