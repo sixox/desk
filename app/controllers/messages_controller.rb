@@ -286,7 +286,7 @@ class MessagesController < ApplicationController
   end
 
   def set_users
-    excluded = [2, 4, 25, 28, 30, 34, current_user.id]
+    excluded = [2, 4, 8, 17, 21, 25, 28, 30, 34, 35, 38, 40, 43, current_user.id]
 
     if action_name == "add_observer" && @message.present?
       excluded.concat([@message.sender_id, @message.receiver_id])
