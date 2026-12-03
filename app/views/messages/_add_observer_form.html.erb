@@ -12,11 +12,19 @@
             <span class="msg-picker__count" data-message-observers-target="selectedCount" aria-live="polite">0 selected</span>
           </div>
 
+          <% department_options = @users.map { |user| user.role.to_s.presence || "__unassigned__" }.uniq.sort.map { |role| [role == "__unassigned__" ? "Other / unassigned" : role.titleize, role] } %>
           <div class="msg-picker__tools">
             <div class="msg-picker__search">
               <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
               <input type="search" aria-label="Search observers" placeholder="Search name or department" autocomplete="off"
                 data-message-observers-target="search" data-action="input->message-observers#filter">
+            </div>
+            <div class="msg-picker__department">
+              <i class="fa-solid fa-building" aria-hidden="true"></i>
+              <select id="add_observer_department" aria-label="Filter observers by department"
+                data-message-observers-target="department" data-action="change->message-observers#filter">
+                <%= options_for_select([["All departments", ""]] + department_options) %>
+              </select>
             </div>
             <button type="button" class="msg-picker__toggle" aria-pressed="false"
               data-message-observers-target="selectedOnly" data-action="click->message-observers#toggleSelected">
@@ -37,7 +45,8 @@
                 checkbox_id = "add_message_observer_#{user.id}"
               %>
               <label for="<%= checkbox_id %>" class="msg-picker__person" data-message-observers-target="option"
-                data-search-text="<%= "#{user_name} #{role_name}" %>">
+                data-search-text="<%= "#{user_name} #{role_name}" %>"
+                data-department="<%= user.role.to_s.presence || "__unassigned__" %>">
                 <%= check_box_tag "observer_ids[]", user.id, false,
                   id: checkbox_id, class: "msg-picker__check",
                   data: { message_observers_target: "checkbox", user_name: user_name.titleize, action: "change->message-observers#update" } %>
@@ -47,7 +56,7 @@
                 </span>
               </label>
             <% end %>
-            <p class="msg-picker__empty" data-message-observers-target="empty" hidden>No matching colleagues.</p>
+            <p class="msg-picker__empty" data-message-observers-target="empty" hidden>No colleagues match these filters.</p>
           </div>
           <small class="msg-picker__hint">Tap a name to select or deselect. Existing participants are excluded.</small>
         </fieldset>

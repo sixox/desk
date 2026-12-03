@@ -10179,3 +10179,37 @@
   .message-review-form__reaction { min-height: 44px; font-size: 12px; }
 }
 /* MESSAGE OBSERVER PICKER V2 END */
+
+/* MESSAGE OBSERVER DEPARTMENT FILTER START */
+.message-form .msg-picker__tools { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,.8fr) auto; align-items: stretch; gap: 8px; }
+.message-form .msg-picker__department { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 0 9px; border: 1px solid #dce3ed; border-radius: 8px; background: #fff; color: #64748b; }
+.message-form .msg-picker__department > i { flex: 0 0 auto; font-size: 13px; }
+.message-form .msg-picker__department select { display: block; flex: 1 1 auto; width: 100%; min-width: 0; min-height: 40px; margin: 0; padding: 0 3px; border: 0; border-radius: 0; background: transparent; color: #334155; font-size: 13px; cursor: pointer; appearance: auto; }
+.message-form .msg-picker__department:focus-within { border-color: #7397c8; box-shadow: 0 0 0 2px #e4edf9; }
+@media (max-width: 767.98px) {
+  .message-form .msg-picker__tools { grid-template-columns: minmax(0,1fr) auto; }
+  .message-form .msg-picker__search { grid-column: 1 / -1; }
+  .message-form .msg-picker__department select { min-height: 44px; font-size: 16px; }
+}
+@media (max-width: 380px) {
+  .message-form .msg-picker__tools { grid-template-columns: minmax(0,1fr); }
+  .message-form .msg-picker__toggle { justify-content: center; }
+}
+/* MESSAGE OBSERVER DEPARTMENT FILTER END */
+
+/* MESSAGE INDEX DEPARTMENTS START */
+.message-center .message-filter-form__row--departments { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.message-center .message-filter-form__row--departments label { font-size: 11px; color: #64748b; }
+.message-center .message-filter-form__row--departments .form-select,
+.message-center .message-filter-form__row--departments .form-control { width: 100%; min-width: 0; min-height: 40px; font-size: 13px; padding: 7px 28px 7px 10px; }
+@media (max-width: 991.98px) {
+  .message-center .message-filter-form__row--departments { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 767.98px) {
+  .message-center .message-filter-form__row--departments .form-select,
+  .message-center .message-filter-form__row--departments .form-control { min-height: 44px; font-size: 16px; }
+}
+@media (max-width: 480px) {
+  .message-center .message-filter-form__row--departments { grid-template-columns: minmax(0, 1fr); }
+}
+/* MESSAGE INDEX DEPARTMENTS END */

@@ -159,6 +159,11 @@ class MessagesController < ApplicationController
     @date_from = params[:date_from].to_s
     @date_to = params[:date_to].to_s
     @sort = %w[newest oldest subject_az subject_za].include?(params[:sort].to_s) ? params[:sort] : "newest"
+    @department_options = User.roles.keys.sort.map { |role| [role.titleize, role] }
+    @department = params[:department].to_s
+    @department = "" unless User.roles.key?(@department)
+    @department_match = params[:department_match].to_s
+    @department_match = "others" unless %w[others sender receiver observers].include?(@department_match)
     @with_attachments = params[:attachments] == "1"
     @tags = MessageTag.where(user_id: @user.id).distinct.order(:tag).pluck(:tag)
 
@@ -173,6 +178,7 @@ class MessagesController < ApplicationController
     }
 
     scope = message_scope_for_folder
+    scope = filter_by_department(scope)
 
     if @search.present?
       term = "%#{Message.sanitize_sql_like(@search.downcase)}%"
@@ -221,6 +227,31 @@ class MessagesController < ApplicationController
 
     @messages = scope.page(params[:page]).per(15)
     @in_page = @folder
+  end
+
+  # Narrow the existing mailbox relation; never expand the user's access.
+  def filter_by_department(scope)
+    return scope if @department.blank?
+
+    users = User.where(role: @department)
+    if @department_match == "others"
+      users = users.where.not(id: @user.id)
+    end
+    user_ids = users.select(:id)
+    observer_message_ids = MessageObserver.where(observer_id: user_ids).select(:message_id)
+
+    case @department_match
+    when "sender"
+      scope.where(sender_id: user_ids)
+    when "receiver"
+      scope.where(receiver_id: user_ids)
+    when "observers"
+      scope.where(id: observer_message_ids)
+    else
+      scope.where(sender_id: user_ids)
+        .or(scope.where(receiver_id: user_ids))
+        .or(scope.where(id: observer_message_ids))
+    end
   end
 
   def participant_messages

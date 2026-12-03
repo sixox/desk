@@ -39,7 +39,13 @@
             <%= f.search_field :q, value: @search, placeholder: "Search subject, sender, receiver or content...", autocomplete: "off", aria: { label: "Search messages" } %>
           </div>
 
-          <div class="message-filter-form__row">
+          <div class="message-filter-form__row message-filter-form__row--departments">
+            <label><span>Department</span>
+              <%= f.select :department, options_for_select([["All departments", ""]] + @department_options, @department), {}, class: "form-select" %>
+            </label>
+            <label><span>Match department in</span>
+              <%= f.select :department_match, options_for_select([["Other participants", "others"], ["Sender", "sender"], ["Receiver", "receiver"], ["Observers", "observers"]], @department_match), {}, class: "form-select" %>
+            </label>
             <label><span>Tag</span>
               <%= f.select :tag, options_for_select([["All tags", ""]] + @tags.map { |tag| [tag, tag] }, @tag), {}, class: "form-select" %>
             </label>
@@ -73,13 +79,13 @@
             <span class="message-empty__icon"><i class="fa-regular fa-envelope-open"></i></span>
             <h3>No messages found</h3>
             <p>
-              <% if @search.present? || @tag.present? || @with_attachments || @date_from.present? || @date_to.present? %>
+              <% if @search.present? || @tag.present? || @department.present? || @with_attachments || @date_from.present? || @date_to.present? %>
                 Try adjusting your search or filters.
               <% else %>
                 This folder is empty. New conversations will appear here.
               <% end %>
             </p>
-            <% if @search.present? || @tag.present? || @with_attachments || @date_from.present? || @date_to.present? %>
+            <% if @search.present? || @tag.present? || @department.present? || @with_attachments || @date_from.present? || @date_to.present? %>
               <%= link_to "Clear filters", messages_path(folder: @folder), class: "btn btn-light border btn-sm" %>
             <% end %>
           </div>

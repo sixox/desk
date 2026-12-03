@@ -5,7 +5,7 @@ application.debug = false
 window.Stimulus = application
 
 class MessageObserversController extends Controller {
-  static targets = ["search", "option", "checkbox", "selectedCount", "selected", "empty", "receiver", "selectedOnly", "list"]
+  static targets = ["search", "option", "checkbox", "selectedCount", "selected", "empty", "receiver", "selectedOnly", "list", "department"]
 
   connect() {
     this.onlySelected = false
@@ -14,13 +14,15 @@ class MessageObserversController extends Controller {
 
   filter() {
     const query = this.hasSearchTarget ? this.searchTarget.value.trim().toLocaleLowerCase() : ""
+    const department = this.hasDepartmentTarget ? this.departmentTarget.value : ""
     let visible = 0
     const active = document.activeElement
 
     this.optionTargets.forEach(option => {
       const checkbox = option.querySelector('input[type="checkbox"]')
       const matches = (option.dataset.searchText || "").toLocaleLowerCase().includes(query)
-      const hide = !checkbox || checkbox.disabled || !matches || (this.onlySelected && !checkbox.checked)
+      const matchesDepartment = !department || option.dataset.department === department
+      const hide = !checkbox || checkbox.disabled || !matches || !matchesDepartment || (this.onlySelected && !checkbox.checked)
       // Keep keyboard focus on a visible control when a selected-only row is removed.
       if (hide && option.contains(active) && this.hasSelectedOnlyTarget) {
         this.selectedOnlyTarget.focus({ preventScroll: true })
