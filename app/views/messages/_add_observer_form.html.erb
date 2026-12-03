@@ -1,48 +1,45 @@
-<%= form_with url: add_observer_message_path(@message), local: true, method: :post do |form| %>
-  <div class="modal-body">
-    <div class="row">
-      <!-- Display Errors -->
-      <% if @message.errors.any? %>
-        <div class="error-area text-danger mb-3">
-          <h5><%= pluralize(@message.errors.count, 'error') %> prohibited this message from being saved:</h5>
-          <ul>
-            <% @message.errors.full_messages.each do |error| %>
-              <li><%= error %></li>
-            <% end %>
-          </ul>
-        </div>
-      <% end %>
+<%= form_with url: add_observer_message_path(@message), local: true, method: :post, html: { class: "message-form" } do |form| %>
+  <div class="modal-body message-form__body" data-controller="message-observers">
+    <div class="message-form__intro">
+      <span><i class="fa-solid fa-user-plus"></i></span>
+      <div><strong>Add conversation observers</strong><p>Choose colleagues who should be able to follow this message.</p></div>
+    </div>
 
-      <!-- Form Header -->
-      <div class="row mb-3">
-        <div class="col-lg-6">
-          <h3>Add Observers</h3>
-        </div>
-        <div class="col-lg-6 d-flex justify-content-end">
-          <h3 class="text-secondary"><%= @message.subject %></h3>
-        </div>
+    <div class="message-observers">
+      <div class="message-observers__header">
+        <div><strong class="message-observers__title">Available colleagues</strong><p>Sender, receiver and existing observers are excluded.</p></div>
+        <span class="message-observers__selected-count" data-message-observers-target="selectedCount">0 selected</span>
       </div>
-
-      <!-- Observers -->
-      <div class="col-lg-12 mb-3">
-        <div class="form-group">
-          <label class="form-label fw-bold">
-            Observers
-            <small class="text-muted">(Select users to add as observers)</small>
-          </label>
-          <%= form.select :observer_ids, @users.map { |u| [u.name.titleize, u.id] }, {}, class: 'form-select', multiple: true %>
-          <small class="form-text text-muted">
-            Hold <kbd>Ctrl</kbd> (Windows) or <kbd>Cmd</kbd> (Mac) to select multiple observers.
-          </small>
-        </div>
+      <div class="message-observers__selected" data-message-observers-target="selected"></div>
+      <div class="message-observers__search">
+        <i class="fa-solid fa-magnifying-glass"></i>
+        <input type="search" placeholder="Find a colleague by name or role..." autocomplete="off"
+          data-message-observers-target="search" data-action="input->message-observers#filter">
+      </div>
+      <div class="message-observers__list">
+        <% @users.each do |user| %>
+          <%
+            user_name = user.name.presence || "User ##{user.id}"
+            initials = [user.first_name.to_s.first, user.last_name.to_s.first].compact.join.upcase.presence || "U"
+            role_name = user.role.to_s.titleize.presence || "Team member"
+            checkbox_id = "add_message_observer_#{user.id}"
+          %>
+          <div class="message-observer-option" data-message-observers-target="option" data-search-text="<%= "#{user_name} #{role_name}" %>">
+            <%= check_box_tag "observer_ids[]", user.id, false, id: checkbox_id, class: "message-observer-option__input",
+              data: { message_observers_target: "checkbox", user_name: user_name, action: "change->message-observers#update" } %>
+            <label for="<%= checkbox_id %>" class="message-observer-option__label">
+              <span class="message-observer-option__avatar"><%= initials %></span>
+              <span class="message-observer-option__identity"><strong><%= user_name.titleize %></strong><small><%= role_name %></small></span>
+              <span class="message-observer-option__check"><i class="fa-solid fa-check"></i></span>
+            </label>
+          </div>
+        <% end %>
+        <div class="message-observers__empty" data-message-observers-target="empty" hidden>No matching users found.</div>
       </div>
     </div>
   </div>
-
-  <div class="modal-footer">
-    <!-- Submit Button -->
-    <%= form.submit 'Add Observers', class: 'btn btn-primary' %>
-    <!-- Close Button -->
-    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+  <div class="modal-footer message-form__footer">
+    <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancel</button>
+    <%= form.submit "Add selected observers", class: "btn btn-primary" %>
   </div>
 <% end %>

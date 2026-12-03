@@ -1,76 +1,94 @@
+<div class="message-center">
+  <header class="message-center__hero">
+    <div>
+      <span class="message-center__eyebrow">WORKSPACE · COMMUNICATION</span>
+      <h1>Messages</h1>
+      <p>Your conversations, updates and team follow-ups in one organized inbox.</p>
+    </div>
+    <div class="message-center__hero-meta">
+      <span class="message-center__hero-date"><i class="fa-regular fa-calendar"></i> <%= Date.current.strftime("%A, %d %B %Y") %></span>
+      <span class="message-center__hero-count"><strong><%= number_with_delimiter(@folder_counts[:unread]) %></strong><small>unread</small></span>
+    </div>
+  </header>
 
+  <div class="message-center__layout">
+    <aside class="message-folders">
+      <%= link_to new_message_path, class: "message-compose", data: { controller: "bs-modal-form" } do %>
+        <i class="fa-solid fa-pen-to-square"></i> Compose message
+      <% end %>
+      <%= render "messages/filter" %>
+      <div class="message-folders__hint"><i class="fa-solid fa-circle-info"></i><span>Messages become read when you open them.</span></div>
+    </aside>
 
+    <section class="message-inbox">
+      <header class="message-inbox__header">
+        <div>
+          <span class="message-inbox__eyebrow">YOUR MAILBOX</span>
+          <h2><%= @folder_title %></h2>
+          <p>Search and organize your conversations.</p>
+        </div>
+        <div class="message-inbox__total"><strong><%= number_with_delimiter(@message_count) %></strong><span>messages</span></div>
+      </header>
 
-<div class="col-lg-10 mx-auto mt-5">
-	<div class="row">
-		<div class="card mb-4 mb-lg-0">
-			<div class="row mt-3 ms-3 me-3">
-				<div class="col">
-					<div class="d-flex justify-content-start">
-						<h4 class="text-secondary"><i class="bi bi-envelope-fill ms-2"></i> Messages</h4>
-					</div>
-				</div>
-				<div class="col">
-					<div class="d-flex justify-content-end">
-						<%= link_to new_message_path, data: { controller: "bs-modal-form" }, class: "btn btn-success" do %>
-						<i class="bi bi-plus"></i> Create message
-						<% end %>
-					</div>
-				</div>
-				<% unless @in_page == "unread"%>
-				<div class="row mt-3">
-					<%= search_form_for @q, url: request.path, method: :get do |f| %>
-					<div class="input-group">
-						<%= f.search_field :subject_or_sender_first_name_or_receiver_first_name_cont, 
-						class: "form-control", 
-							placeholder: "Search by Subject, Sender first name, or Receiver first name" %>
-							<%= f.submit "Search", class: "btn btn-primary" %>
-						</div>
-						<% end %>
+      <div class="message-inbox__filters">
+        <%= form_with url: request.path, method: :get, local: true, class: "message-filter-form" do |f| %>
+          <%= hidden_field_tag :folder, @folder %>
 
-					</div>
-					<% end %>
+          <div class="message-filter-form__search">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <%= f.search_field :q, value: @search, placeholder: "Search subject, sender, receiver or content...", autocomplete: "off", aria: { label: "Search messages" } %>
+          </div>
 
-				</div>
+          <div class="message-filter-form__row">
+            <label><span>Tag</span>
+              <%= f.select :tag, options_for_select([["All tags", ""]] + @tags.map { |tag| [tag, tag] }, @tag), {}, class: "form-select" %>
+            </label>
+            <label><span>From date</span><%= f.date_field :date_from, value: @date_from, class: "form-control" %></label>
+            <label><span>To date</span><%= f.date_field :date_to, value: @date_to, class: "form-control" %></label>
+            <label><span>Sort by</span>
+              <%= f.select :sort, options_for_select([["Newest first", "newest"], ["Oldest first", "oldest"], ["Subject A–Z", "subject_az"], ["Subject Z–A", "subject_za"]], @sort), {}, class: "form-select" %>
+            </label>
+          </div>
 
-				<div class="card-body p-3">
-					<div class="row"  style="margin-bottom: -7px;">
-						<div class="col">
-							<div class="hide-on-mobile">
-								<%= render 'messages/filter' %>
-							</div>
-						</div>
-						<% if @in_page == 'index' %>
-						<div class="col me-2">
-							<div class=" d-flex justify-content-end align-items-center">
-								<%= form_with url: messages_path, method: :get, local: true, class: "d-inline" do |f| %>
-								<div class="input-group">
-									<%= f.select :tag, options_for_select(@tags, params[:tag]), { include_blank: "Filter by tag" }, class: "form-select" %>
-									<button type="submit" class="btn btn-primary">Filter</button>
-								</div>
-								<% end %>
-							</div>
-						</div>
-						<% end %>
-					</div>
-					<ul class="list-group list-group-flush rounded-3" id="vacation_items">
-						<% @messages.each do |message| %>
-						<%= render 'messages/message', message: message %>
-						<% end %>
-					</ul>
-				</div>
+          <div class="message-filter-form__footer">
+            <label class="message-filter-form__attachment">
+              <%= check_box_tag :attachments, "1", @with_attachments %>
+              <i class="fa-solid fa-paperclip"></i> With attachments
+            </label>
+            <div class="message-filter-form__actions">
+              <%= link_to "Reset filters", messages_path(folder: @folder), class: "message-filter-form__reset" %>
+              <button type="submit" class="btn btn-primary"><i class="fa-solid fa-filter me-1"></i> Apply filters</button>
+            </div>
+          </div>
+        <% end %>
+      </div>
 
-			</div>
-			<% unless @in_page == "unread"%>
-			<div class="row mt-3">
-				<div class="col-sm">
-					<nav aria-label="Page navigation">
-						<ul class="pagination justify-content-center">
-							<%= paginate @messages, remote: true %>
-						</ul>
-					</nav>
-				</div>
-			</div>
-			<% end %>
-		</div>
-	</div>
+      <div class="message-inbox__list" id="message_items">
+        <% if @messages.any? %>
+          <% @messages.each do |message| %>
+            <%= render "messages/message", message: message %>
+          <% end %>
+        <% else %>
+          <div class="message-empty">
+            <span class="message-empty__icon"><i class="fa-regular fa-envelope-open"></i></span>
+            <h3>No messages found</h3>
+            <p>
+              <% if @search.present? || @tag.present? || @with_attachments || @date_from.present? || @date_to.present? %>
+                Try adjusting your search or filters.
+              <% else %>
+                This folder is empty. New conversations will appear here.
+              <% end %>
+            </p>
+            <% if @search.present? || @tag.present? || @with_attachments || @date_from.present? || @date_to.present? %>
+              <%= link_to "Clear filters", messages_path(folder: @folder), class: "btn btn-light border btn-sm" %>
+            <% end %>
+          </div>
+        <% end %>
+      </div>
+
+      <% if @messages.respond_to?(:total_pages) && @messages.total_pages > 1 %>
+        <footer class="message-inbox__pagination"><%= paginate @messages, params: request.query_parameters %></footer>
+      <% end %>
+    </section>
+  </div>
+</div>

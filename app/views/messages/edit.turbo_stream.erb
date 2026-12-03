@@ -1,3 +1,8 @@
 <%= turbo_stream.replace "remote_modal" do %>
-	<%= render 'shared/turbo_modal', modal_title: 'Edit Message', form_partial: "messages/form" %>
+  <%= render "shared/turbo_modal",
+    modal_title: "Edit Message",
+    modal_subtitle: "Editing is available only until the first recipient reads the message.",
+    modal_icon: "fa-pen-to-square",
+    modal_size: "modal-lg",
+    form_partial: "messages/form" %>
 <% end %>

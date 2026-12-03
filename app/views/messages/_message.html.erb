@@ -1,74 +1,53 @@
-  <% read = message.read_by?(@user) %>
-  <%= link_to message_path(message), class: "text-decoration-none d-flex flex-column h-100 w-100" do %>
-  <li class="list-group-item m-2 shadow <%= read ? "bg-white" : "vacation-bg border-warning" %> border">
-    <div class="row" style="margin-bottom: -7px; margin-top: -5px; margin-left: -20px;">
-      <div class="col">
-          <div class="d-flex justify-content-start text-danger">
-            <h5 class="fw-bold"><span class="text-muted"> No.</span><%= message.id %></h5>
-         </div>
-      </div>
-      <% if message.star_for_user(current_user) == true %>
-      <div class="col text-center text-danger">
-         <span class="badge bg-danger">UPDATED <i class="bi bi-exclamation-circle-fill"></i></span>
+<%
+  read = message.read_by?(@user)
+  kind = message.sender_id == @user.id ? "Sent" : (message.receiver_id == @user.id ? "Inbox" : "Observed")
+  user_tag = message.message_tags.find { |record| record.user_id == @user.id }
+  sender_name = message.sender&.name.presence || "Unknown sender"
+  receiver_name = message.receiver&.name.presence || "Unknown receiver"
+  initials = [message.sender&.first_name.to_s.first, message.sender&.last_name.to_s.first].compact.join.upcase.presence || "?"
+  observer_names = message.observers.map { |observer| observer.first_name.presence || observer.name }.compact
+%>
 
-         
-      </div>
-      <% end %>
-      <% if message.message_tags.exists?(user: current_user) %>
-      <div class="col text-center text-danger">
-         <span class="badge bg-info"><%= message.message_tags.find_by(user: current_user)&.tag %> <i class="bi bi-tags-fill"></i></span>
-
-         
-      </div>
-      <% end %>
-
-      <div class="col">
-        <div class="d-flex justify-content-end text-danger">
-         <small class="card-title mb-2 text-muted">
-            <%= message.created_at.strftime('%A %d %B') %>
-         </small>       </div>
-      </div>
-   </div>
-   <div class="row">
-     <div class="col-sm-5 mt-1">
-        <div class="d-flex justify-content-end">
-
-           <span class="message-title-index"><%= message.sender == @user ? "You" : message.sender.name.titleize %> </span>
-
-        </div>
-     </div>
-     <div class="text-center col-sm-2 mt-1" >
-       <h4 class="text-success"> <i class="bi bi-arrow-right-circle-fill"></i> </h4>
+<article class="message-row <%= 'is-unread' unless read %>">
+  <%= link_to message_path(message), class: "message-row__main" do %>
+    <div class="message-row__avatar">
+      <%= initials %>
+      <% unless read %><span class="message-row__unread-dot"></span><% end %>
     </div>
 
-    <div class="col-sm-5 mt-1">
-      <div class="d-flex justify-content-start">
-
-         <span class="message-title-index"><%= message.receiver == @user ? "You" : message.receiver.name.titleize %> </span>
-
+    <div class="message-row__content">
+      <div class="message-row__topline">
+        <span class="message-row__kind message-row__kind--<%= kind.downcase %>"><%= kind %></span>
+        <span class="message-row__people">
+          <strong><%= message.sender_id == @user.id ? "You" : sender_name %></strong>
+          <i class="fa-solid fa-arrow-right-long"></i>
+          <%= message.receiver_id == @user.id ? "You" : receiver_name %>
+        </span>
+        <time datetime="<%= message.created_at.iso8601 %>"><%= l(message.created_at, format: :short) %></time>
       </div>
-   </div>
-</div>
-<div class="row mt-2">
-  <div class="row">
-     <div class="col-10">
-        <h6 class="col ms-2 fw-bold"><%= message.subject.truncate(30)%></h6>
-     </div>
-     <div class="col-2">
-        <div class="d-flex justify-content-end">
-           <span class="text-primary " style="margin-top: -2px;"><%=message.acts.count%></span> <i class="bi bi-hand-thumbs-up-fill me-1 text-primary"></i>
-           <span class="text-secondary me-1" style="margin-top: -2px;"><%=message.comments.count%></span> <i class="bi bi-chat-square-dots-fill text-secondary"></i>
-        </div>
-     </div>
-  </div>
-  <p class="ms-2"><%= message.body.truncate(130)%></p>
-  <div class="col-1"></div>
 
-</div>
-<% if message.observers.present? %>
-<hr>
-<small class="text-muted"><span class="text-primary">observers:</span> <%= message.observers.map { |observer| observer.first_name.titleize }.join(', ') %>
-</small>
-<% end %>
-</li>
-<% end %>
+      <h3 class="message-row__subject"><%= message.subject.presence || "(No subject)" %></h3>
+      <p class="message-row__preview"><%= strip_tags(message.body.to_s).squish.truncate(175) %></p>
+
+      <div class="message-row__meta">
+        <% if observer_names.any? %><span><i class="fa-solid fa-eye"></i> <%= observer_names.first(3).join(", ") %><%= " +#{observer_names.size - 3}" if observer_names.size > 3 %></span><% end %>
+        <% if message.files.attached? %><span><i class="fa-solid fa-paperclip"></i> <%= message.files.size %> file<%= "s" unless message.files.size == 1 %></span><% end %>
+        <% if user_tag.present? %><span class="message-row__tag"><i class="fa-solid fa-tag"></i> <%= user_tag.tag %></span><% end %>
+      </div>
+    </div>
+  <% end %>
+
+  <div class="message-row__side">
+    <% if message.star_for_user(current_user) %><span class="message-row__updated"><i class="fa-solid fa-bell"></i> Updated</span><% end %>
+    <div class="message-row__activity">
+      <% if message.acts.size.positive? %><span title="Reviews"><i class="fa-solid fa-thumbs-up"></i> <%= message.acts.size %></span><% end %>
+      <% if message.comments.size.positive? %><span title="Comments"><i class="fa-solid fa-comment"></i> <%= message.comments.size %></span><% end %>
+    </div>
+    <% if message.editable_by?(current_user) %>
+      <%= link_to edit_message_path(message), class: "message-row__edit", title: "Edit unread message", aria: { label: "Edit message #{message.id}" }, data: { controller: "bs-modal-form" } do %>
+        <i class="fa-solid fa-pen"></i>
+      <% end %>
+    <% end %>
+    <span class="message-row__open"><i class="fa-solid fa-chevron-right"></i></span>
+  </div>
+</article>

@@ -1,216 +1,151 @@
-<% if (@message.receiver == current_user || @message.sender == current_user || current_user.admin? || @message.observers.include?(current_user)) %>
-
-
-
-
-<div class="col-lg-10 mx-auto mt-5">
-  <div class="card mb-5">
-    <div class="card-body">
-      <%= link_to messages_path, class: 'btn btn-link text-primary' do %>
-      <i class="bi bi-arrow-left-short me-2"></i> Back to Messages
+<div class="message-show">
+  <header class="message-show__header">
+    <div class="message-show__header-copy">
+      <%= link_to messages_path, class: "message-show__back" do %>
+        <i class="fa-solid fa-arrow-left"></i> Back to messages
       <% end %>
+      <div class="message-show__eyebrow">MESSAGE CENTER · MESSAGE #<%= @message.id %></div>
+      <h1><%= @message.subject %></h1>
+      <p>Sent by <strong><%= @message.sender.name.titleize %></strong> · <%= l(@message.created_at, format: :long) %></p>
+    </div>
 
-      <div class="row h-100">
-        <!-- First column: col-lg-8 -->
-        <div class="col-lg-8 col-12 mb-2">
-          <div class="card border-0 shadow mt-2">
-            <div class="card-body p-xl-4">
-              <div class="row mb-0 pb-1" style="margin-top: -23px; margin-left: -30px;">
-                <div class="col">
-                  <div class="d-flex justify-content-start text-danger">
-                   <h5 class="fw-bold"><span class="text-muted"> No.</span><%= @message.id %></h5>
-                 </div>
-               </div>
-               <% if @message.message_tags.exists?(user: current_user) %>
-               <div class="col text-center text-danger">
-                 <span class="badge bg-info"><%= @message.message_tags.find_by(user: current_user)&.tag %> <i class="bi bi-tags-fill"></i></span>
+    <div class="message-show__header-actions">
+      <% if @can_edit_message %>
+        <%= link_to edit_message_path(@message), class: "btn btn-outline-primary", data: { controller: "bs-modal-form" } do %>
+          <i class="fa-solid fa-pen me-1"></i> Edit message
+        <% end %>
+      <% end %>
+      <span class="message-show__state <%= @receiver_status&.status == 'unread' ? 'is-unread' : (@receiver_status.present? ? 'is-read' : '') %>">
+        <i class="fa-solid <%= @receiver_status&.status == 'unread' ? 'fa-envelope' : 'fa-envelope-open' %>"></i>
+        <%= @receiver_status&.status == "unread" ? "Awaiting receiver" : (@receiver_status.present? ? "Receiver read" : "Status pending") %>
+      </span>
+    </div>
+  </header>
 
-
-               </div>
-               <% end %>
-               <div class="col">
-                <div class="d-flex justify-content-end text-danger">
-                  <h6 class="card-title mb-2 text-muted">
-                    <%= @message.created_at.strftime('%A %d %B') %>
-                  </h6>
-                </div>
-              </div>
-
-
-            </div>
-            <div class="row">
-              <div class="col">
-                <div class="d-flex justify-content-start">
-                  <h4 class="card-title mb-2 text-success">
-                    <i class="bi bi-person-fill"></i> <%= @message.sender.name.titleize %>
-                  </h4>               
-                </div>
-              </div>
-
-            </div>
-
-
-            <h6 class="card-subtitle mb-2 mt-1 text-muted"><i class="bi bi-envelope-fill"></i> <%= @message.subject %></h6>
-
-
-
-            <div class="card card-custom mt-1">
-              <div class="card-body">
-                <div dir="rtl" class="text-end">
-                  <p dir="rtl" class="text-end"><%= simple_format(@message.body) %></p>
-                </div>
-
-                <% if @message.files.attached? %>
-                <div class="row mt-2">
-                  <div class="mt-2">
-                    <ul>
-                      <% @message.files.each do |file| %>
-                      <li>
-                        <%= link_to file.filename, rails_blob_path(file, disposition: 'attachment') %>
-                      </li>
-                      <% end %>
-                    </ul>
-                  </div>
-                </div>
-                <% end %>
-
-                <% if @acts.present? %>
-                <hr>
-                <%= render 'messages/initials' %>
-                <% end %>
-                <hr>
-                <%= form_with url: add_tag_message_path(@message), method: :post, local: true, class: "d-inline" do |f| %>
-                <div class="input-group">
-                  <%= f.text_field :tag, placeholder: "Add a tag", class: "form-control", name: :tag %>
-                  <button type="submit" class="btn btn-primary">Add Tag</button>
-                </div>
-                <% end %>
-              </div>
-            </div>
+  <div class="message-show__grid">
+    <main class="message-show__main">
+      <article class="message-paper">
+        <div class="message-paper__people">
+          <div class="message-paper__person">
+            <span class="message-paper__avatar"><%= [@message.sender.first_name.to_s.first, @message.sender.last_name.to_s.first].compact.join.upcase.presence || "U" %></span>
+            <div><small>FROM</small><strong><%= @message.sender.name.titleize %></strong><span><%= @message.sender.email %></span></div>
+          </div>
+          <span class="message-paper__direction"><i class="fa-solid fa-arrow-right"></i></span>
+          <div class="message-paper__person">
+            <span class="message-paper__avatar message-paper__avatar--receiver"><%= [@receiver.first_name.to_s.first, @receiver.last_name.to_s.first].compact.join.upcase.presence || "U" %></span>
+            <div><small>TO</small><strong><%= @receiver.name.titleize %></strong><span><%= @receiver.email %></span></div>
           </div>
         </div>
 
+        <div class="message-paper__body" dir="auto"><%= simple_format(@message.body) %></div>
 
-        <% if (@message.receiver == current_user || @message.observers.include?(current_user)) && current_user.acts.where(message_id: @message.id).none? %>
-        <%= render 'messages/act_form' %>
-        <% end %>
-
-
-
-
-
-      </div>
-      <!-- Second column: col-lg-4 -->
-      <div class="col-lg-4 col-md-4 col-sm-6">
-        <div class="d-flex flex-column h-100">
-          <div class="card card-massage">
-            <p class="title title-massage">Receiver</p>
-            <div class="user__container">
-              <div class="user-massage">
-                <div class="user__content">
-                  <div class="text">
-                    <span class="name"><%= @receiver.first_name.titleize %></span>
-                    <p class="username"><%= @receiver.last_name.titleize %></p>
-                  </div>
-                  <div class="follow <%= @receiver_status.status == 'unread' ? 'bg-warning text-dark' : 'bg-success' %>">
-                    <%= @receiver_status.status == 'unread' ? 'Unread' : 'Read' %>
-                  </div>
-                </div>
-              </div> 
-
-
-            </div>
-
-          </div>
-          <hr>
-          <div class="card card-massage mt-1">
-
-            <div class="row">
-              <div class="col">
-                <div class="d-flex justify-content-start">
-                  <p class="title title-massage">Observers</p>
-                </div>
-              </div>
-              <% if @message.receiver == current_user || @message.sender == current_user %>
-              <div class="col">
-                <div class="d-flex justify-content-end" style="padding: 10px 15px;">
-                  <%= link_to add_observer_message_path(@message), data: { controller: "bs-modal-form" }, class: "btn btn-info btn-sm rounded-pill" do %>
-                  <i class="bi bi-plus"></i> Add
-                  <% end %>
-
-                </div>
-              </div>
+        <% if @message.files.attached? %>
+          <section class="message-paper__attachments">
+            <div class="message-paper__section-heading"><i class="fa-solid fa-paperclip"></i> Attachments <span><%= @message.files.size %></span></div>
+            <div class="message-paper__file-list">
+              <% @message.files.each do |file| %>
+                <%= link_to rails_blob_path(file, disposition: "attachment"), class: "message-paper__file" do %>
+                  <span><i class="fa-solid fa-file-arrow-down"></i></span>
+                  <span><strong><%= file.filename %></strong><small><%= number_to_human_size(file.byte_size) %></small></span>
+                  <i class="fa-solid fa-download"></i>
+                <% end %>
               <% end %>
             </div>
+          </section>
+        <% end %>
 
-
-            <div class="user__container">
-             <% @observers.each do |observer_record| %>
-             <div class="user-massage">
-              <div class="user__content">
-                <div class="text">
-                  <span class="name"><%= observer_record.observer.first_name.titleize %></span>
-                  <p class="username"><%= observer_record.observer.last_name.titleize %></p>
-                </div>
-                <div class="follow <%= observer_record.read ? 'bg-success' : 'bg-warning text-dark' %>">
-                  <%= observer_record.read ? 'Read' : 'Unread' %>
-                </div>
-              </div>
-            </div> 
-            <% end %>
-
-
-          </div>
-
-        </div>
-      </div>
-    </div>
-  </div>
-</div>
-</div>
-<div class="card mb-5 cm-card">
-  <div class="card-body">
-    <div class="row">
-      <div class="col-lg-6">
-        <div class="d-flex justify-content-start">
-          <h5 class="cm-h5">Comments</h5>
-        </div>
-      </div>
-      <div class="col-lg-6">
-        <div class="d-flex justify-content-end">
-          <%= link_to new_message_comment_path(@message), data: { controller: "bs-modal-form", message_id: @message.id }, class: "btn btn-primary cm-btn" do %>
-          Add Comment
+        <div class="message-paper__tag-area">
+          <% if @message_tag.present? %><span class="message-paper__tag"><i class="fa-solid fa-tag"></i> <%= @message_tag.tag %></span><% end %>
+          <%= form_with url: add_tag_message_path(@message), method: :post, local: true, class: "message-paper__tag-form" do |f| %>
+            <%= f.text_field :tag, value: @message_tag&.tag, placeholder: "Add or update your personal tag..." %>
+            <button type="submit" title="Save tag"><i class="fa-solid fa-plus"></i></button>
           <% end %>
         </div>
-      </div>
-    </div>
 
-    <ul class="list-group mt-1" id="comment_items">
-      <% if @message.comments.present? %>
-      <% @message.comments.reverse.each do |comment| %>
-      <%= render 'comments/comment', comment: comment %>
+        <% if @acts.any? %>
+          <section class="message-paper__reviews">
+            <div class="message-paper__section-heading"><i class="fa-solid fa-comments"></i> Responses and reviews</div>
+            <%= render "messages/initials" %>
+          </section>
+        <% end %>
+      </article>
+
+      <% if (@message.receiver_id == current_user.id || @message.message_observers.exists?(observer_id: current_user.id)) && @current_user_act.nil? %>
+        <section class="message-review-panel"><%= render "messages/act_form" %></section>
       <% end %>
 
-      <% else %>
-      <p class="cm-ph">no comments</p>
-      <% end %>
-    </ul>
+      <section class="message-comments">
+        <header class="message-comments__header">
+          <div><span class="message-comments__eyebrow">DISCUSSION</span><h2>Comments <span><%= @message.comments.size %></span></h2></div>
+          <%= link_to new_message_comment_path(@message), data: { controller: "bs-modal-form", message_id: @message.id }, class: "btn btn-primary btn-sm" do %>
+            <i class="fa-solid fa-plus me-1"></i> Add comment
+          <% end %>
+        </header>
+
+        <% if @message.comments.any? %>
+          <ul class="message-comments__list" id="comment_items">
+            <% @message.comments.order(created_at: :desc).each do |comment| %>
+              <%= render "comments/comment", comment: comment %>
+            <% end %>
+          </ul>
+        <% else %>
+          <div class="message-comments__empty"><i class="fa-regular fa-comments"></i><span>No comments yet. Start the discussion.</span></div>
+        <% end %>
+      </section>
+    </main>
+
+    <aside class="message-show__aside">
+      <section class="message-people-card">
+        <header>
+          <div><span class="message-show__eyebrow">READ RECEIPT</span><h2>Receiver status</h2></div>
+          <span class="message-people-card__status <%= @receiver_status&.status == 'unread' ? 'is-unread' : 'is-read' %>">
+            <%= @receiver_status&.status == "unread" ? "Unread" : (@receiver_status.present? ? "Read" : "Pending") %>
+          </span>
+        </header>
+        <div class="message-people-card__person">
+          <span class="message-people-card__avatar"><%= [@receiver.first_name.to_s.first, @receiver.last_name.to_s.first].compact.join.upcase.presence || "U" %></span>
+          <div><strong><%= @receiver.name.titleize %></strong><small>Primary receiver</small></div>
+        </div>
+        <% if @receiver_status.present? %>
+          <div class="message-people-card__timestamp"><i class="fa-regular fa-clock"></i> Last status update <%= time_ago_in_words(@receiver_status.updated_at) %> ago</div>
+        <% end %>
+      </section>
+
+      <section class="message-people-card">
+        <header>
+          <div><span class="message-show__eyebrow">FOLLOWERS</span><h2>Observers <span><%= @observers.size %></span></h2></div>
+          <% if @can_manage_observers %>
+            <%= link_to add_observer_message_path(@message), data: { controller: "bs-modal-form" }, class: "message-people-card__add", title: "Add observers" do %>
+              <i class="fa-solid fa-plus"></i>
+            <% end %>
+          <% end %>
+        </header>
+
+        <% if @observers.any? %>
+          <div class="message-people-card__list">
+            <% @observers.each do |record| %>
+              <div class="message-people-card__person">
+                <span class="message-people-card__avatar message-people-card__avatar--observer"><%= [record.observer.first_name.to_s.first, record.observer.last_name.to_s.first].compact.join.upcase.presence || "U" %></span>
+                <div class="message-people-card__person-copy"><strong><%= record.observer.name.titleize %></strong><small>Observer</small></div>
+                <span class="message-people-card__read <%= record.read? ? 'is-read' : 'is-unread' %>">
+                  <i class="fa-solid <%= record.read? ? 'fa-check' : 'fa-clock' %>"></i> <%= record.read? ? "Read" : "Unread" %>
+                </span>
+              </div>
+            <% end %>
+          </div>
+        <% else %>
+          <div class="message-people-card__empty">No observers added.</div>
+        <% end %>
+      </section>
+
+      <section class="message-people-card message-people-card--details">
+        <span class="message-show__eyebrow">MESSAGE DETAILS</span>
+        <div><span>Message number</span><strong>#<%= @message.id %></strong></div>
+        <div><span>Created</span><strong><%= l(@message.created_at, format: :long) %></strong></div>
+        <div><span>Last updated</span><strong><%= time_ago_in_words(@message.updated_at) %> ago</strong></div>
+        <div><span>Comments</span><strong><%= @message.comments.size %></strong></div>
+        <div><span>Responses</span><strong><%= @acts.size %></strong></div>
+      </section>
+    </aside>
   </div>
 </div>
-</div>
-<% else %>
-<div class="col-lg-10 mx-auto mt-5">
-  <div class="card mb-5">
-    <div class="card-body">
-      <%= link_to messages_path, class: 'btn btn-link text-primary' do %>
-      <i class="bi bi-arrow-left-short me-2"></i> Back to Messages
-      <% end %>
-      <div class="row">
-        <h5>You dont have permission to see this message</h5>
-      </div>
-    </div>
-  </div>
-</div>
-
-
-<% end %>

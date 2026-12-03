@@ -1,3 +1,8 @@
 <%= turbo_stream.replace "remote_modal" do %>
-	<%= render 'shared/turbo_modal', modal_title: 'Create Message', form_partial: "messages/form" %>
+  <%= render "shared/turbo_modal",
+    modal_title: "Compose Message",
+    modal_subtitle: "Create a conversation and choose who should receive or observe it.",
+    modal_icon: "fa-paper-plane",
+    modal_size: "modal-lg",
+    form_partial: "messages/form" %>
 <% end %>

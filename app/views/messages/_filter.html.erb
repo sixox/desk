@@ -1,13 +1,27 @@
-<div class="row ps-2">
-	<div class="col-lg-12">
-		<div class="btn-group btn-group-sm">
-			<%= link_to "All", messages_path, class: "btn btn-primary #{@in_page == "index"  ? 'text-dark' : ''}" %>
-			<%= link_to "Received", received_messages_path, class: "btn btn-primary #{@in_page == "received"  ? 'text-dark' : ''}" %>
-			<%= link_to "Observed", observed_messages_path, class: "btn btn-primary #{@in_page == "observed"  ? 'text-dark' : ''}" %>
-			<%= link_to "Unread", unread_messages_path, class: "btn btn-primary #{@in_page == "unread"  ? 'text-dark' : ''}" %>
-			<%= link_to "Sent", sent_messages_path, class: "btn btn-primary #{@in_page == "sent"  ? 'text-dark' : ''}" %>
-			
+<nav class="message-folder-nav" aria-label="Message folders">
+  <span class="message-folder-nav__label">FOLDERS</span>
+  <% folders = [
+    ["all", "All messages", "fa-inbox", messages_path, :all],
+    ["inbox", "Inbox", "fa-envelope", received_messages_path, :inbox],
+    ["unread", "Unread", "fa-envelope-open-text", unread_messages_path, :unread],
+    ["sent", "Sent", "fa-paper-plane", sent_messages_path, :sent],
+    ["observed", "Observed", "fa-eye", observed_messages_path, :observed],
+    ["updates", "Updates", "fa-bell", messages_path(folder: "updates"), :updates],
+    ["read", "Read", "fa-envelope-circle-check", messages_path(folder: "read"), :read]
+  ] %>
 
-		</div>
-	</div>
-</div>
+  <% folders.each do |key, label, icon, path, count_key| %>
+    <%= link_to path, class: "message-folder-nav__link #{'is-active' if @folder == key}", aria: { current: (@folder == key ? "page" : nil) } do %>
+      <span class="message-folder-nav__icon"><i class="fa-solid <%= icon %>"></i></span>
+      <span class="message-folder-nav__name"><%= label %></span>
+      <% count = @folder_counts.fetch(count_key, 0).to_i %>
+      <% if count.positive? %><span class="message-folder-nav__count"><%= number_with_delimiter(count) %></span><% end %>
+    <% end %>
+  <% end %>
+
+  <span class="message-folder-nav__label message-folder-nav__label--tools">QUICK FILTERS</span>
+  <%= link_to messages_path(attachments: "1"), class: "message-folder-nav__link #{'is-active' if @with_attachments}" do %>
+    <span class="message-folder-nav__icon"><i class="fa-solid fa-paperclip"></i></span>
+    <span class="message-folder-nav__name">With attachments</span>
+  <% end %>
+</nav>

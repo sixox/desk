@@ -1,89 +1,103 @@
-<%= form_with model: @message, local: true do |form| %>
-  <div class="modal-body">
-    <div class="row">
-      <!-- Display Errors -->
-      <% if @message.errors.any? %>
-        <div class="error-area text-danger mb-3">
-          <h5><%= pluralize(@message.errors.count, 'error') %> prohibited this message from being saved:</h5>
-          <ul>
-            <% @message.errors.full_messages.each do |error| %>
-              <li><%= error %></li>
+<%
+  receiver_groups = @users.group_by { |user| user.role.to_s.presence || "Other" }
+    .sort_by { |role, _users| role.to_s }
+    .map { |role, users| [role.to_s.titleize, users.map { |user| [user.name.titleize, user.id] }] }
+  selected_observer_ids = Array(@message.observer_ids).map(&:to_s)
+%>
+
+<%= form_with model: @message, local: true, html: { class: "message-form", multipart: true } do |form| %>
+  <div class="modal-body message-form__body">
+    <% if @message.errors.any? %>
+      <div class="message-form__errors">
+        <strong><%= pluralize(@message.errors.count, "error") %> prevented this message from being saved.</strong>
+        <ul><% @message.errors.full_messages.each do |error| %><li><%= error %></li><% end %></ul>
+      </div>
+    <% end %>
+
+    <div class="message-form__intro">
+      <span><i class="fa-solid fa-paper-plane"></i></span>
+      <div><strong><%= @message.persisted? ? "Update your message" : "Start a conversation" %></strong><p>Choose one receiver, add optional observers and include supporting files.</p></div>
+    </div>
+
+    <div class="message-form__grid" data-controller="message-observers">
+      <div class="message-form__field">
+        <%= form.label :subject, "Subject", class: "form-label" %>
+        <%= form.text_field :subject, class: "form-control", placeholder: "What is this message about?", required: true, maxlength: 255 %>
+      </div>
+
+      <div class="message-form__field">
+        <%= form.label :receiver_id, "Receiver", class: "form-label" %>
+        <%= form.select :receiver_id, grouped_options_for_select(receiver_groups, @message.receiver_id),
+          { prompt: "Select the main receiver" }, class: "form-select", required: true,
+          data: { message_observers_target: "receiver", action: "change->message-observers#receiverChanged" } %>
+        <small>The receiver is the primary person responsible for reading and responding.</small>
+      </div>
+
+      <div class="message-form__field">
+        <div class="message-observers">
+          <div class="message-observers__header">
+            <div><%= form.label :observer_ids, "Observers", class: "form-label" %><p>People who should follow this conversation without being the main receiver.</p></div>
+            <span class="message-observers__selected-count" data-message-observers-target="selectedCount">0 selected</span>
+          </div>
+
+          <div class="message-observers__selected" data-message-observers-target="selected"></div>
+
+          <div class="message-observers__search">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input type="search" placeholder="Find a colleague by name or role..." autocomplete="off"
+              data-message-observers-target="search" data-action="input->message-observers#filter">
+          </div>
+
+          <div class="message-observers__list">
+            <% @users.each do |user| %>
+              <%
+                user_name = user.name.presence || "User ##{user.id}"
+                initials = [user.first_name.to_s.first, user.last_name.to_s.first].compact.join.upcase.presence || "U"
+                role_name = user.role.to_s.titleize.presence || "Team member"
+                checkbox_id = "message_observer_#{user.id}"
+              %>
+              <div class="message-observer-option" data-message-observers-target="option" data-search-text="<%= "#{user_name} #{role_name}" %>">
+                <%= check_box_tag "message[observer_ids][]", user.id, selected_observer_ids.include?(user.id.to_s),
+                  id: checkbox_id, class: "message-observer-option__input",
+                  data: { message_observers_target: "checkbox", user_name: user_name, action: "change->message-observers#update" } %>
+                <label for="<%= checkbox_id %>" class="message-observer-option__label">
+                  <span class="message-observer-option__avatar"><%= initials %></span>
+                  <span class="message-observer-option__identity"><strong><%= user_name.titleize %></strong><small><%= role_name %></small></span>
+                  <span class="message-observer-option__check"><i class="fa-solid fa-check"></i></span>
+                </label>
+              </div>
             <% end %>
-          </ul>
-        </div>
-      <% end %>
-
-      <!-- Form Header -->
-      <div class="row mb-3">
-        <div class="col-lg-6">
-          <h3>Message</h3>
-        </div>
-        <div class="col-lg-6 d-flex justify-content-end">
-          <h3 class="text-secondary">Compose</h3>
+            <div class="message-observers__empty" data-message-observers-target="empty" hidden>No matching users found.</div>
+          </div>
+          <small class="message-observers__hint">The sender and selected receiver cannot be added as observers.</small>
         </div>
       </div>
 
-      <!-- Subject -->
-      <div class="col-lg-12 mb-3">
-        <div class="form-group">
-          <label class="form-label fw-bold">
-            Subject
-            <span class="text-danger">*</span>
-          </label>
-          <%= form.text_field :subject, class: 'form-control', placeholder: 'Enter the subject' %>
-        </div>
+      <div class="message-form__field">
+        <%= form.label :body, "Message", class: "form-label" %>
+        <%= form.text_area :body, class: "form-control message-form__body-input", rows: 7, placeholder: "Write your message...", required: true %>
       </div>
 
-      <!-- Body -->
-      <div class="col-lg-12 mb-3">
-        <div class="form-group">
-          <label class="form-label fw-bold">
-            Body
-            <span class="text-danger">*</span>
-          </label>
-          <%= form.text_area :body, class: 'form-control', rows: 5, placeholder: 'Write your message here...' %>
+      <div class="message-form__field">
+        <%= form.label :files, "Attachments", class: "form-label" %>
+        <div class="message-form__upload">
+          <i class="fa-solid fa-cloud-arrow-up"></i>
+          <div><strong>Add supporting files</strong><small>You can select multiple files.</small></div>
+          <%= form.file_field :files, multiple: true, class: "form-control" %>
         </div>
-      </div>
-
-      <!-- Receiver -->
-      <div class="col-lg-12 mb-3">
-        <div class="form-group">
-          <label class="form-label fw-bold">
-            Receiver
-            <span class="text-danger">*</span>
-          </label>
-          <%= form.select :receiver_id, @users.map { |u| [u.name.titleize, u.id] }, { prompt: 'Select a receiver' }, class: 'form-select' %>
-        </div>
-      </div>
-
-      <!-- Observers -->
-      <div class="col-lg-12 mb-3">
-        <div class="form-group">
-          <label class="form-label fw-bold">
-            Observers
-            <small class="text-muted">(Optional)</small>
-          </label>
-          <%= form.select :observer_ids, @users.map { |u| [u.name.titleize, u.id] }, {}, class: 'form-select', multiple: true %>
-          <small class="form-text text-muted">
-            Hold <kbd>Ctrl</kbd> (Windows) or <kbd>Cmd</kbd> (Mac) to select multiple observers.
-          </small>
-        </div>
-      </div>
-      <div class="col-lg-12 mb-3">
-        <div class="form-group">
-          <label class="form-label fw-bold">
-            Attach Files
-          </label>
-    <%= form.file_field :files, multiple: true, class: "form-control" %>
-        </div>
+        <% if @message.files.attached? %>
+          <div class="message-form__existing-files">
+            <strong>Currently attached</strong>
+            <% @message.files.each do |file| %><span><i class="fa-solid fa-paperclip"></i> <%= file.filename %></span><% end %>
+            <small>New files will be added to existing attachments.</small>
+          </div>
+        <% end %>
       </div>
     </div>
   </div>
 
-  <div class="modal-footer">
-    <!-- Submit Button -->
-    <%= form.submit 'Save Message', class: 'btn btn-primary', data: { action: 'click->bs-modal#submitEnd' } %>
-    <!-- Close Button -->
-    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+  <div class="modal-footer message-form__footer">
+    <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancel</button>
+    <%= form.submit(@message.persisted? ? "Save changes" : "Send message", class: "btn btn-primary", data: { action: "click->bs-modal#submitEnd" }) %>
   </div>
 <% end %>

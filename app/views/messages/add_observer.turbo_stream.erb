@@ -1,3 +1,8 @@
 <%= turbo_stream.replace "remote_modal" do %>
-	<%= render 'shared/turbo_modal', modal_title: 'Add Observers to Message', form_partial: "messages/add_observer_form" %>
+  <%= render "shared/turbo_modal",
+    modal_title: "Add Observers",
+    modal_subtitle: "Select colleagues who should follow this conversation.",
+    modal_icon: "fa-user-plus",
+    modal_size: "modal-lg",
+    form_partial: "messages/add_observer_form" %>
 <% end %>

@@ -2,69 +2,76 @@
   <div class="section__content section__content--p30">
     <div class="container-fluid">
       <div class="header-wrap">
-
-        <button
-          class="sidebar-toggle js-sidebar-toggle"
-          type="button"
-          aria-label="Toggle navigation"
-          aria-expanded="false"
-          aria-controls="main-sidebar"
-          data-action="click->cooladmin-sidebar#toggleSidebar">
+        <button class="sidebar-toggle js-sidebar-toggle" type="button" aria-label="Toggle navigation"
+          aria-expanded="false" aria-controls="main-sidebar" data-action="click->cooladmin-sidebar#toggleSidebar">
           <i class="fa-solid fa-bars"></i>
         </button>
 
         <div class="header-button">
           <% if user_signed_in? %>
             <% unread_count = unread_messages_count.to_i %>
+            <% unread_preview = unread_messages_preview %>
 
-            <div class="noti-wrap">
-              <%= link_to messages_path,
-                class: "noti__item",
-                title: "Messages",
-                aria: { label: "Messages" } do %>
+            <div class="dropdown noti-wrap message-notification">
+              <button class="noti__item message-notification__trigger" type="button"
+                data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false"
+                aria-label="Open messages and notifications" title="Messages">
                 <i class="fa-solid fa-envelope"></i>
+                <% if unread_count.positive? %><span class="quantity"><%= unread_count > 99 ? "99+" : unread_count %></span><% end %>
+              </button>
 
-                <% if unread_count.positive? %>
-                  <span class="quantity"><%= unread_count %></span>
-                <% end %>
-              <% end %>
-            </div>
-
-            <div class="account-wrap">
-              <div class="account-item">
-                <div class="image d-flex align-items-center justify-content-center">
-                  <i class="fa-solid fa-user"></i>
+              <div class="dropdown-menu dropdown-menu-end message-notification__menu">
+                <div class="message-notification__header">
+                  <div><strong>Messages</strong><span><%= unread_count %> unread</span></div>
+                  <%= link_to "Open inbox", messages_path %>
                 </div>
 
-                <div class="content">
-                  <%= link_to(
-                    current_user.first_name.presence&.titleize || current_user.email,
-                    member_path(current_user)
-                  ) %>
+                <% if unread_preview.any? %>
+                  <div class="message-notification__items">
+                    <% unread_preview.each do |message| %>
+                      <%= link_to message_path(message), class: "message-notification__item" do %>
+                        <span class="message-notification__avatar"><%= [message.sender.first_name.to_s.first, message.sender.last_name.to_s.first].compact.join.upcase.presence || "U" %></span>
+                        <span class="message-notification__copy">
+                          <strong><%= message.sender.name.titleize %></strong>
+                          <span><%= message.subject.presence || "(No subject)" %></span>
+                          <small><%= strip_tags(message.body.to_s).squish.truncate(75) %></small>
+                        </span>
+                        <time><%= time_ago_in_words(message.created_at) %></time>
+                      <% end %>
+                    <% end %>
+                  </div>
+                <% else %>
+                  <div class="message-notification__empty">
+                    <i class="fa-regular fa-envelope-open"></i>
+                    <strong>You're all caught up</strong>
+                    <span>No unread messages right now.</span>
+                  </div>
+                <% end %>
+
+                <div class="message-notification__footer">
+                  <%= link_to unread_messages_path do %>View unread messages <i class="fa-solid fa-arrow-right"></i><% end %>
+                  <%= link_to new_message_path, data: { controller: "bs-modal-form" } do %><i class="fa-solid fa-pen-to-square"></i> Compose<% end %>
                 </div>
               </div>
             </div>
 
-            <%= link_to destroy_user_session_path,
-              class: "m-btn m-btn--ghost",
-              data: {
-                turbo_method: :delete,
-                turbo_confirm: "Are you sure you want to sign out?"
-              } do %>
-              <i class="fa-solid fa-right-from-bracket"></i>
-              Sign out
-            <% end %>
+            <div class="account-wrap">
+              <div class="account-item">
+                <div class="image d-flex align-items-center justify-content-center"><i class="fa-solid fa-user"></i></div>
+                <div class="content"><%= link_to(current_user.first_name.presence&.titleize || current_user.email, member_path(current_user)) %></div>
+              </div>
+            </div>
 
+            <%= link_to destroy_user_session_path, class: "m-btn m-btn--ghost",
+              data: { turbo_method: :delete, turbo_confirm: "Are you sure you want to sign out?" } do %>
+              <i class="fa-solid fa-right-from-bracket"></i> Sign out
+            <% end %>
           <% else %>
-
             <%= link_to new_user_session_path, class: "m-btn m-btn--primary" do %>
-              <i class="fa-solid fa-right-to-bracket"></i>
-              Sign in
+              <i class="fa-solid fa-right-to-bracket"></i> Sign in
             <% end %>
-
           <% end %>
         </div>
-
       </div>
     </div>
   </div>
