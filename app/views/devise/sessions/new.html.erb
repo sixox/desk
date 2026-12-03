@@ -1,26 +1,98 @@
-<h2>Log in</h2>
+<main class="desk-signin" aria-labelledby="desk-signin-title">
+  <section class="desk-signin__brand" aria-label="About Desk">
+    <div class="desk-signin__brand-inner">
+      <div class="desk-signin__wordmark">
+        <span class="desk-signin__logo" aria-hidden="true">D</span>
+        <span>Desk</span>
+      </div>
 
-<%= form_for(resource, as: resource_name, url: session_path(resource_name), data: { turbo: false }) do |f| %>
-  <div class="field">
-    <%= f.label :email %><br />
-    <%= f.email_field :email, autofocus: true, autocomplete: "email" %>
-  </div>
+      <div class="desk-signin__intro">
+        <span class="desk-signin__eyebrow"><span></span> YOUR WORKSPACE</span>
+        <h2>One place.<br>Everything connected.</h2>
+        <p>Manage your work, stay in touch with your team and keep business moving.</p>
+      </div>
 
-  <div class="field">
-    <%= f.label :password %><br />
-    <%= f.password_field :password, autocomplete: "current-password" %>
-  </div>
-
-  <% if devise_mapping.rememberable? %>
-    <div class="field">
-      <%= f.check_box :remember_me %>
-      <%= f.label :remember_me %>
+      <div class="desk-signin__modules" aria-label="Workspace features">
+        <div class="desk-signin__module">
+          <span class="desk-signin__module-icon"><i class="fa-solid fa-layer-group" aria-hidden="true"></i></span>
+          <div><strong>Business operations</strong><small>Projects, customers and finance</small></div>
+        </div>
+        <div class="desk-signin__module">
+          <span class="desk-signin__module-icon"><i class="fa-solid fa-envelope" aria-hidden="true"></i></span>
+          <div><strong>Team communication</strong><small>Messages, updates and collaboration</small></div>
+        </div>
+        <div class="desk-signin__module">
+          <span class="desk-signin__module-icon"><i class="fa-solid fa-chart-line" aria-hidden="true"></i></span>
+          <div><strong>Clearer visibility</strong><small>Dashboards and everyday workflows</small></div>
+        </div>
+      </div>
+      <div class="desk-signin__brand-footer">DESK <span></span> BUSINESS WORKSPACE</div>
     </div>
-  <% end %>
+  </section>
 
-  <div class="actions">
-    <%= f.submit "Log in" %>
-  </div>
-<% end %>
+  <section class="desk-signin__access" aria-label="Sign in">
+    <div class="desk-signin__access-top">
+      <div class="desk-signin__wordmark desk-signin__wordmark--mobile">
+        <span class="desk-signin__logo" aria-hidden="true">D</span><span>Desk</span>
+      </div>
+      <span class="desk-signin__access-label"><i class="fa-solid fa-building" aria-hidden="true"></i> Employee portal</span>
+    </div>
 
-<%= render "devise/shared/links" %>
+    <div class="desk-signin__form-wrap">
+      <div class="desk-signin__form-heading">
+        <span class="desk-signin__entry-icon"><i class="fa-solid fa-arrow-right-to-bracket" aria-hidden="true"></i></span>
+        <p class="desk-signin__form-kicker">ACCOUNT ACCESS</p>
+        <h1 id="desk-signin-title">Welcome back.</h1>
+        <p>Sign in to continue to your Desk workspace.</p>
+      </div>
+
+      <% flash.each do |type, message| %>
+        <div class="desk-signin__alert <%= bootstrap_class_for_flash(type.to_s) %>" role="alert">
+          <i class="fa-solid <%= %w[alert error].include?(type.to_s) ? 'fa-circle-exclamation' : 'fa-circle-info' %>" aria-hidden="true"></i>
+          <span><%= message %></span>
+        </div>
+      <% end %>
+
+      <%= render "devise/shared/error_messages", resource: resource %>
+
+      <%= form_for(resource, as: resource_name, url: session_path(resource_name), data: { turbo: false }, html: { class: "desk-signin__form" }) do |f| %>
+        <div class="desk-signin__field">
+          <%= f.label :email, "Email address" %>
+          <div class="desk-signin__input">
+            <i class="fa-regular fa-envelope" aria-hidden="true"></i>
+            <%= f.email_field :email, autocomplete: "email", inputmode: "email", autocapitalize: "none", spellcheck: false, placeholder: "you@company.com", required: true %>
+          </div>
+        </div>
+
+        <div class="desk-signin__field">
+          <%= f.label :password, "Password" %>
+          <div class="desk-signin__input">
+            <i class="fa-solid fa-lock" aria-hidden="true"></i>
+            <%= f.password_field :password, autocomplete: "current-password", placeholder: "Enter your password", required: true %>
+          </div>
+        </div>
+
+        <% if devise_mapping.rememberable? %>
+          <div class="desk-signin__remember">
+            <%= f.check_box :remember_me %>
+            <%= f.label :remember_me, "Remember me" %>
+          </div>
+        <% end %>
+
+        <button type="submit" class="desk-signin__submit">
+          <span>Sign in</span><i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+        </button>
+      <% end %>
+
+      <div class="desk-signin__links">
+        <%= render "devise/shared/links" %>
+      </div>
+      <p class="desk-signin__help">Need help accessing your account? Contact your administrator.</p>
+    </div>
+
+    <footer class="desk-signin__footer">
+      <span>© <%= Time.current.year %> Desk</span>
+      <span>Business workspace</span>
+    </footer>
+  </section>
+</main>

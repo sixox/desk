@@ -33,12 +33,17 @@
   <%= javascript_importmap_tags %>
 </head>
 
+<% desk_login_page = devise_controller? && controller_name == "sessions" %>
 <body
-  class="app <%= controller_name %>-controller <%= action_name %>-action"
+  class="app <%= controller_name %>-controller <%= action_name %>-action <%= 'desk-login-page' if desk_login_page %>"
   data-controller="cooladmin-sidebar"
   data-action="keydown.esc@window->cooladmin-sidebar#closeSidebar">
 
-  <% if controller_name == "rial_receipts" && action_name == "show" %>
+  <% if desk_login_page %>
+
+    <%= yield %>
+
+  <% elsif controller_name == "rial_receipts" && action_name == "show" %>
 
     <%= yield %>
 
