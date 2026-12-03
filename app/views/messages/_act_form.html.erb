@@ -1,3 +1,12 @@
+<%
+  reaction_icons = {
+    "happy" => "bi bi-emoji-smile-fill text-success",
+    "sad" => "bi bi-emoji-frown-fill text-primary",
+    "agree" => "bi bi-hand-thumbs-up-fill text-info",
+    "disagree" => "bi bi-hand-thumbs-down-fill text-danger",
+    "like" => "bi bi-heart-fill text-warning"
+  }
+%>
 <%= form_with model: Act.new, url: acts_path, local: true, class: "message-review-form" do |f| %>
   <%= f.hidden_field :message_id, value: @message.id %>
   <%= f.hidden_field :user_id, value: current_user.id %>
@@ -15,14 +24,7 @@
     <% Act::ACTION_TYPES.each do |key, label| %>
       <input type="radio" class="btn-check" name="act[action_type]" id="message_action_type_<%= key %>" value="<%= key %>" autocomplete="off">
       <label class="message-review-form__reaction" for="message_action_type_<%= key %>" title="<%= label %>">
-        <% case key %>
-        <% when "happy" %><i class="bi bi-emoji-smile-fill text-success"></i>
-        <% when "sad" %><i class="bi bi-emoji-frown-fill text-primary"></i>
-        <% when "agree" %><i class="bi bi-hand-thumbs-up-fill text-info"></i>
-        <% when "disagree" %><i class="bi bi-hand-thumbs-down-fill text-danger"></i>
-        <% when "like" %><i class="bi bi-heart-fill text-warning"></i>
-        <% else %><i class="bi bi-circle"></i>
-        <% end %>
+        <i class="<%= reaction_icons.fetch(key.to_s, "bi bi-circle") %>" aria-hidden="true"></i>
         <span><%= label %></span>
       </label>
     <% end %>

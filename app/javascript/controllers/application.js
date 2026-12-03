@@ -1,75 +1,74 @@
 import { Application, Controller } from "@hotwired/stimulus"
 
 const application = Application.start()
-
 application.debug = false
 window.Stimulus = application
 
 class MessageObserversController extends Controller {
-  static targets = ["search", "option", "checkbox", "selectedCount", "selected", "empty", "receiver"]
+  static targets = ["search", "option", "checkbox", "selectedCount", "selected", "empty", "receiver", "selectedOnly", "list"]
 
   connect() {
+    this.onlySelected = false
     this.receiverChanged()
-    this.filter()
-    this.update()
   }
 
   filter() {
-    const query = this.hasSearchTarget ? this.searchTarget.value.trim().toLowerCase() : ""
-    let visibleCount = 0
+    const query = this.hasSearchTarget ? this.searchTarget.value.trim().toLocaleLowerCase() : ""
+    let visible = 0
+    const active = document.activeElement
 
-    this.optionTargets.forEach((option) => {
-      const checkbox = this.checkboxTargets.find((item) => option.contains(item))
-      const isReceiver = checkbox && this.hasReceiverTarget && checkbox.value === this.receiverTarget.value
-      const searchable = (option.dataset.searchText || option.textContent || "").toLowerCase()
-      option.hidden = isReceiver || (query.length > 0 && !searchable.includes(query))
-      if (!option.hidden) visibleCount += 1
+    this.optionTargets.forEach(option => {
+      const checkbox = option.querySelector('input[type="checkbox"]')
+      const matches = (option.dataset.searchText || "").toLocaleLowerCase().includes(query)
+      const hide = !checkbox || checkbox.disabled || !matches || (this.onlySelected && !checkbox.checked)
+      // Keep keyboard focus on a visible control when a selected-only row is removed.
+      if (hide && option.contains(active) && this.hasSelectedOnlyTarget) {
+        this.selectedOnlyTarget.focus({ preventScroll: true })
+      }
+      option.hidden = hide
+      if (!hide) visible += 1
     })
 
-    if (this.hasEmptyTarget) this.emptyTarget.hidden = visibleCount > 0
+    if (this.hasEmptyTarget) this.emptyTarget.hidden = visible !== 0
   }
 
   receiverChanged() {
     if (this.hasReceiverTarget) {
-      this.checkboxTargets.forEach((checkbox) => {
+      this.checkboxTargets.forEach(checkbox => {
         const excluded = checkbox.value === this.receiverTarget.value
-        if (excluded && checkbox.checked) checkbox.checked = false
+        if (excluded) checkbox.checked = false
         checkbox.disabled = excluded
-
-        const option = this.optionTargets.find((item) => item.contains(checkbox))
-        if (option) option.classList.toggle("is-excluded", excluded)
       })
     }
     this.filter()
-    this.update()
+    this.refreshSummary()
+  }
+
+  toggleSelected() {
+    this.onlySelected = !this.onlySelected
+    if (this.hasSelectedOnlyTarget) {
+      this.selectedOnlyTarget.setAttribute("aria-pressed", String(this.onlySelected))
+    }
+    this.filter()
   }
 
   update() {
-    const selected = this.checkboxTargets.filter((checkbox) => checkbox.checked && !checkbox.disabled)
+    // Do not rebuild or move any checkbox/label nodes on selection.
+    // The summary has a fixed one-line height, so the modal cannot jump as it grows.
+    this.refreshSummary()
+    if (this.onlySelected) this.filter()
+  }
 
-    if (this.hasSelectedCountTarget) {
-      this.selectedCountTarget.textContent = `${selected.length} selected`
-    }
-
-    if (!this.hasSelectedTarget) return
-    this.selectedTarget.replaceChildren()
-
-    selected.slice(0, 8).forEach((checkbox) => {
-      const chip = document.createElement("span")
-      chip.className = "message-observer-chip"
-      chip.textContent = checkbox.dataset.userName || "Selected user"
-      this.selectedTarget.appendChild(chip)
-    })
-
-    if (selected.length > 8) {
-      const more = document.createElement("span")
-      more.className = "message-observer-chip message-observer-chip--more"
-      more.textContent = `+${selected.length - 8} more`
-      this.selectedTarget.appendChild(more)
+  refreshSummary() {
+    const chosen = this.checkboxTargets.filter(checkbox => checkbox.checked && !checkbox.disabled)
+    if (this.hasSelectedCountTarget) this.selectedCountTarget.textContent = `${chosen.length} selected`
+    if (this.hasSelectedTarget) {
+      const names = chosen.map(checkbox => checkbox.dataset.userName || "Selected user").join(", ")
+      this.selectedTarget.textContent = names || "No observers selected"
+      this.selectedTarget.title = names
     }
   }
 }
 
 application.register("message-observers", MessageObserversController)
-
 export { application }
