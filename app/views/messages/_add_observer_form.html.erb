@@ -1,68 +1,117 @@
-<%= form_with url: add_observer_message_path(@message), local: true, method: :post, html: { class: "message-form" } do |form| %>
+<%= form_with url: add_observer_message_path(@message),
+              local: true,
+              method: :post,
+              html: { class: "message-form", data: { turbo: false } } do |form| %>
   <div class="modal-body message-form__body" data-controller="message-observers">
     <div class="message-form__intro">
       <span><i class="fa-solid fa-user-plus"></i></span>
-      <div><strong>Add conversation observers</strong><p>Choose colleagues who should be able to follow this message.</p></div>
+      <div>
+        <strong>Add conversation observers</strong>
+        <p>Choose colleagues who should be able to follow this message.</p>
+      </div>
     </div>
 
     <fieldset class="msg-picker" aria-label="Add observers">
-          <legend class="visually-hidden">Add observers</legend>
-          <div class="msg-picker__header">
-            <div><strong>Add observers</strong><p>Select colleagues who are not already participants.</p></div>
-            <span class="msg-picker__count" data-message-observers-target="selectedCount" aria-live="polite">0 selected</span>
-          </div>
+      <legend class="visually-hidden">Add observers</legend>
 
-          <% department_options = @users.map { |user| user.role.to_s.presence || "__unassigned__" }.uniq.sort.map { |role| [role == "__unassigned__" ? "Other / unassigned" : role.titleize, role] } %>
-          <div class="msg-picker__tools">
-            <div class="msg-picker__search">
-              <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-              <input type="search" aria-label="Search observers" placeholder="Search name or department" autocomplete="off"
-                data-message-observers-target="search" data-action="input->message-observers#filter">
-            </div>
-            <div class="msg-picker__department">
-              <i class="fa-solid fa-building" aria-hidden="true"></i>
-              <select id="add_observer_department" aria-label="Filter observers by department"
-                data-message-observers-target="department" data-action="change->message-observers#filter">
-                <%= options_for_select([["All departments", ""]] + department_options) %>
-              </select>
-            </div>
-            <button type="button" class="msg-picker__toggle" aria-pressed="false"
-              data-message-observers-target="selectedOnly" data-action="click->message-observers#toggleSelected">
-              <i class="fa-solid fa-check" aria-hidden="true"></i> Selected only
-            </button>
-          </div>
+      <div class="msg-picker__header">
+        <div>
+          <strong>Add observers</strong>
+          <p>Select colleagues who are not already participants.</p>
+        </div>
+        <span class="msg-picker__count"
+              data-message-observers-target="selectedCount"
+              aria-live="polite">0 selected</span>
+      </div>
 
-          <div class="msg-picker__summary">
-            <i class="fa-solid fa-users" aria-hidden="true"></i>
-            <span data-message-observers-target="selected">No observers selected</span>
-          </div>
+      <% department_options = @users.map { |user|
+           user.role.to_s.presence || "__unassigned__"
+         }.uniq.sort.map { |role|
+           [role == "__unassigned__" ? "Other / unassigned" : role.titleize, role]
+         } %>
 
-          <div class="msg-picker__list" data-message-observers-target="list" aria-label="Available observers">
-            <% @users.each do |user| %>
-              <%
-                user_name = user.name.presence || "User ##{user.id}"
-                role_name = user.role.to_s.titleize.presence || "Team member"
-                checkbox_id = "add_message_observer_#{user.id}"
-              %>
-              <label for="<%= checkbox_id %>" class="msg-picker__person" data-message-observers-target="option"
-                data-search-text="<%= "#{user_name} #{role_name}" %>"
-                data-department="<%= user.role.to_s.presence || "__unassigned__" %>">
-                <%= check_box_tag "observer_ids[]", user.id, false,
-                  id: checkbox_id, class: "msg-picker__check",
-                  data: { message_observers_target: "checkbox", user_name: user_name.titleize, action: "change->message-observers#update" } %>
-                <span class="msg-picker__identity">
-                  <strong><%= user_name.titleize %></strong>
-                  <small><%= role_name %></small>
-                </span>
-              </label>
-            <% end %>
-            <p class="msg-picker__empty" data-message-observers-target="empty" hidden>No colleagues match these filters.</p>
-          </div>
-          <small class="msg-picker__hint">Tap a name to select or deselect. Existing participants are excluded.</small>
-        </fieldset>
+      <div class="msg-picker__tools">
+        <div class="msg-picker__search">
+          <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+          <input type="search"
+                 aria-label="Search observers"
+                 placeholder="Search name or department"
+                 autocomplete="off"
+                 data-message-observers-target="search"
+                 data-action="input->message-observers#filter">
+        </div>
+
+        <div class="msg-picker__department">
+          <i class="fa-solid fa-building" aria-hidden="true"></i>
+          <select id="add_observer_department"
+                  aria-label="Filter observers by department"
+                  data-message-observers-target="department"
+                  data-action="change->message-observers#filter">
+            <%= options_for_select([["All departments", ""]] + department_options) %>
+          </select>
+        </div>
+
+        <button type="button"
+                class="msg-picker__toggle"
+                aria-pressed="false"
+                data-message-observers-target="selectedOnly"
+                data-action="click->message-observers#toggleSelected">
+          <i class="fa-solid fa-check" aria-hidden="true"></i>
+          Selected only
+        </button>
+      </div>
+
+      <div class="msg-picker__summary">
+        <i class="fa-solid fa-users" aria-hidden="true"></i>
+        <span data-message-observers-target="selected">No observers selected</span>
+      </div>
+
+      <div class="msg-picker__list"
+           data-message-observers-target="list"
+           aria-label="Available observers">
+        <% @users.each do |user| %>
+          <%
+            user_name = user.name.presence || "User ##{user.id}"
+            role_name = user.role.to_s.titleize.presence || "Team member"
+            checkbox_id = "add_message_observer_#{user.id}"
+          %>
+
+          <label for="<%= checkbox_id %>"
+                 class="msg-picker__person"
+                 data-message-observers-target="option"
+                 data-search-text="<%= "#{user_name} #{role_name}" %>"
+                 data-department="<%= user.role.to_s.presence || "__unassigned__" %>">
+            <%= check_box_tag "observer_ids[]", user.id, false,
+                  id: checkbox_id,
+                  class: "msg-picker__check",
+                  data: {
+                    message_observers_target: "checkbox",
+                    user_name: user_name.titleize,
+                    action: "change->message-observers#update"
+                  } %>
+
+            <span class="msg-picker__identity">
+              <strong><%= user_name.titleize %></strong>
+              <small><%= role_name %></small>
+            </span>
+          </label>
+        <% end %>
+
+        <p class="msg-picker__empty"
+           data-message-observers-target="empty"
+           hidden>No colleagues match these filters.</p>
+      </div>
+
+      <small class="msg-picker__hint">
+        Tap a name to select or deselect. Existing participants are excluded.
+      </small>
+    </fieldset>
   </div>
+
   <div class="modal-footer message-form__footer">
-    <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancel</button>
+    <button type="button" class="btn btn-light border" data-bs-dismiss="modal">
+      Cancel
+    </button>
     <%= form.submit "Add selected observers", class: "btn btn-primary" %>
   </div>
 <% end %>
