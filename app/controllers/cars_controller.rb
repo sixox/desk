@@ -157,7 +157,7 @@ class CarsController < ApplicationController
       PaymentOrder.filtered_by_role(cu).where.not(user_id: 9).select(:id)
     end
     result = base.where(id: role_ids).or(base.where(user_id: cu.id))
-    result = result.or(base.where(id: PaymentOrder.hamed_queue_for(cu).select(:id))) if cu.id == 15
+    result = result.or(base.where.not(car_pi_id: nil)) if cu.id == 15
     result
   end
 

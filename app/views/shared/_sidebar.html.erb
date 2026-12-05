@@ -233,7 +233,10 @@
     </li>
     <% end %>
 
-    <li><%= link_to "Payment Orders", payment_orders_path, data: { action: "click->cooladmin-sidebar#closeOnMobile" } %></li>
+<li><%= link_to "Payment Orders", payment_orders_path, data: { action: "click->cooladmin-sidebar#closeOnMobile" } %></li>
+<% if current_user.id == 15 %>
+  <li><%= link_to "Need My Confirmation", confirmable_payment_orders_path, data: { action: "click->cooladmin-sidebar#closeOnMobile" } %></li>
+<% end %>
   </ul>
 </li>
 

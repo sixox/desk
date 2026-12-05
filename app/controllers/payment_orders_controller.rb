@@ -42,23 +42,22 @@ class PaymentOrdersController < ApplicationController
 	  if (cu.is_manager && cu.procurement?) || cu.admin? || cu.accounting? || cu.ceo? || cu.cob?
 	  	@payment_orders = apply_directory_search(@q.result).order(created_at: :desc).page(params[:page]).per(6)
 	  	
-	  elsif cu.logistics?
-	  	@payment_orders = apply_directory_search(@q.result)
-	  	.joins(:user)
-	  	.where(users: { role: ['sales', 'procurement', 'logistics'] })
-	  	.where.not(user_id: 9)
-	  	.order(created_at: :desc)
-	  	.page(params[:page])
-	  	.per(6)
+elsif cu.logistics?
+  scope = apply_directory_search(@q.result)
+  @payment_orders = department_payment_order_scope(
+    scope,
+    cu,
+    roles: %w[sales procurement logistics]
+  ).order(created_at: :desc).page(params[:page]).per(6)
 
-	  else
-	  	@payment_orders = apply_directory_search(@q.result)
-	  	.filtered_by_role(cu)
-	  	.where.not(user_id: 9)
-	  	.order(created_at: :desc)
-	  	.page(params[:page])
-	  	.per(6)
-	  end
+else
+  scope = apply_directory_search(@q.result)
+  @payment_orders = department_payment_order_scope(
+    scope,
+    cu
+  ).order(created_at: :desc).page(params[:page]).per(6)
+end
+
 	end
 
 
@@ -206,14 +205,9 @@ end
 	  	.page(params[:page])
 	  	.per(6)
 	  else
-	  	@payment_orders = apply_directory_search(@q.result)
-	  	.joins(:user)
-	  	.where(users: { role: cu.role })
-	  	.where(status: 'wait for payment')
-	  	.where.not(user_id: 9)
-	  	.order(created_at: :desc)
-	  	.page(params[:page])
-	  	.per(6)
+	  	base_query = apply_directory_search(@q.result).where(status: 'wait for payment')
+@payment_orders = department_payment_order_scope(base_query, cu)
+  .order(created_at: :desc).page(params[:page]).per(6)
 	  end
 	  render 'index'
 	end
@@ -230,7 +224,8 @@ end
 	  if (cu.is_manager && cu.procurement?) || cu.admin? || cu.accounting? || cu.ceo? || cu.cob?
 	  	@payment_orders = base_query.page(params[:page]).per(6)
 	  else
-	  	@payment_orders = base_query.joins(:user).where(users: { role: cu.role }).where.not(user_id: 9).page(params[:page]).per(6)
+	  	@payment_orders = department_payment_order_scope(base_query, cu)
+  .page(params[:page]).per(6)
 	  end
 	  render 'index'
 	end
@@ -249,14 +244,9 @@ end
 	  	.page(params[:page])
 	  	.per(6)
 	  else
-	  	@payment_orders = apply_directory_search(@q.result)
-	  	.joins(:user)
-	  	.where(users: { role: cu.role })
-	  	.where.not(user_id: 9)
-	  	.where(status: 'delivered')
-	  	.order(created_at: :desc)
-	  	.page(params[:page])
-	  	.per(6)
+	  	base_query = apply_directory_search(@q.result).where(status: 'delivered')
+@payment_orders = department_payment_order_scope(base_query, cu)
+  .order(created_at: :desc).page(params[:page]).per(6)
 	  end
 	  render 'index'
 	end
@@ -275,14 +265,9 @@ end
 	  	.page(params[:page])
 	  	.per(6)
 	  else
-	  	@payment_orders = apply_directory_search(@q.result)
-	  	.joins(:user)
-	  	.where(users: { role: cu.role })
-	  	.where.not(user_id: 9)
-	  	.where(status: 'rejected')
-	  	.order(created_at: :desc)
-	  	.page(params[:page])
-	  	.per(6)
+	  	base_query = apply_directory_search(@q.result).where(status: 'rejected')
+@payment_orders = department_payment_order_scope(base_query, cu)
+  .order(created_at: :desc).page(params[:page]).per(6)
 	  end
 	  render 'index'
 	end
@@ -301,14 +286,9 @@ end
 	  	.page(params[:page])
 	  	.per(6)
 	  else
-	  	@payment_orders = apply_directory_search(@q.result)
-	  	.joins(:user)
-	  	.where(users: { role: cu.role })
-	  	.where.not(user_id: 9)
-	  	.where.not(status: 'delivered')
-	  	.order(created_at: :desc)
-	  	.page(params[:page])
-	  	.per(6)
+	  	base_query = apply_directory_search(@q.result).where.not(status: 'delivered')
+@payment_orders = department_payment_order_scope(base_query, cu)
+  .order(created_at: :desc).page(params[:page]).per(6)
 	  end
 	  render 'index'
 	end
@@ -327,14 +307,9 @@ end
 	  	.page(params[:page])
 	  	.per(6)
 	  else
-	  	@payment_orders = apply_directory_search(@q.result)
-	  	.joins(:user)
-	  	.where(users: { role: cu.role })
-	  	.where.not(user_id: 9)
-	  	.where(status: 'wait for delivery')
-	  	.order(created_at: :desc)
-	  	.page(params[:page])
-	  	.per(6)
+	  	base_query = apply_directory_search(@q.result).where(status: 'wait for delivery')
+@payment_orders = department_payment_order_scope(base_query, cu)
+  .order(created_at: :desc).page(params[:page]).per(6)
 	  end
 	  render 'index'
 	end
@@ -555,9 +530,23 @@ end
 
 
 
-	private
+private
 
-	def apply_directory_search(relation)
+def department_payment_order_scope(scope, user, roles: [user.role])
+  department_user_ids = User.where(role: roles).where.not(id: 9).select(:id)
+  department_scope = scope.where(user_id: department_user_ids)
+
+  return department_scope unless user.id == 15
+
+  hamed_car_scope = scope
+    .where.not(car_pi_id: nil)
+    .where(id: PaymentOrder.car_payment_visible_scope(user).select(:id))
+
+  department_scope.or(hamed_car_scope)
+end
+
+def apply_directory_search(relation)
+
 		term = params[:search].to_s.strip
 		return relation if term.blank?
 
