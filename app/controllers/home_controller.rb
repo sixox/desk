@@ -95,10 +95,13 @@ class HomeController < ApplicationController
     # payment order end
 
     #accounting tables start
-    @latest_payment_orders = PaymentOrder
-    .where.not(mahramane: true)
-    .order(created_at: :desc)
-    .limit(14)
+    latest_payment_orders = PaymentOrder.all
+    unless current_user.procurement? && current_user.is_manager
+      latest_payment_orders = latest_payment_orders.where.not(mahramane: true)
+    end
+    @latest_payment_orders = latest_payment_orders
+      .order(created_at: :desc)
+      .limit(14)
     @transactions = Transaction.all.includes(:transactionable).order(created_at: :desc).limit(14)
     @banks = Bank.all
     # accounting tables end

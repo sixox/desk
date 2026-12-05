@@ -20,7 +20,7 @@
 		</div>
 		<ul class="list-group" id="payment_order_items">
 			<% user.payment_orders.order(created_at: :desc).limit(4).each do |payment_order| %>
-			<% next if payment_order.mahramane? && user != current_user %>
+			<% next if payment_order.mahramane? && user != current_user && !(current_user&.procurement? && current_user.is_manager) %>
 			<%= render 'payment_orders/payment_order', payment_order: payment_order %>
 			<% end %>
 

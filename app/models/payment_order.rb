@@ -9,11 +9,13 @@ belongs_to :car_pi, class_name: 'CarImportRecord', optional: true
 validate :validate_car_pi_assignment
 
 def car_payment_visible_to?(user)
-  !mahramane? || user_id == user.id || user.ceo? || user.cob? || user.admin? || (user.accounting? && user.is_manager)
+  !mahramane? || user_id == user.id || user.ceo? || user.cob? || user.admin? ||
+    (user.accounting? && user.is_manager) || (user.procurement? && user.is_manager)
 end
 
 def self.car_payment_visible_scope(user)
-  return all if user.ceo? || user.cob? || user.admin? || (user.accounting? && user.is_manager)
+  return all if user.ceo? || user.cob? || user.admin? ||
+    (user.accounting? && user.is_manager) || (user.procurement? && user.is_manager)
   where(mahramane: [nil, false]).or(where(user_id: user.id))
 end
 

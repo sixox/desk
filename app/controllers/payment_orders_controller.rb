@@ -609,7 +609,7 @@ def set_form_items
 end
 
 def set_access_to_secret
-	if current_user.ceo? || current_user.cob? || current_user.admin? || (current_user.accounting? && current_user.is_manager )
+	if current_user.ceo? || current_user.cob? || current_user.admin? || (current_user.accounting? && current_user.is_manager ) || (current_user.procurement? && current_user.is_manager)
 		@access_to_secret = true
 	end
 end
