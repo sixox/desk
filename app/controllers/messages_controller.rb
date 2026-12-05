@@ -109,21 +109,33 @@ class MessagesController < ApplicationController
   end
 
   def add_observer
+    # The GET request opens the observer-picker modal.
+    # Only the POST request should process the selected observer IDs.
+    return if request.get?
+
     observer_ids = Array(params[:observer_ids]).reject(&:blank?).map(&:to_i).uniq
     allowed_ids = @users.where(id: observer_ids).pluck(:id)
 
     if allowed_ids.empty?
-      redirect_to message_path(@message), alert: "Select at least one new observer.", status: :see_other
+      redirect_to message_path(@message, format: :html),
+                  alert: "Select at least one new observer.",
+                  status: :see_other
       return
     end
 
     Message.transaction do
-      allowed_ids.each { |observer_id| @message.message_observers.create!(observer_id: observer_id) }
+      allowed_ids.each do |observer_id|
+        @message.message_observers.create!(observer_id: observer_id)
+      end
     end
 
-    redirect_to message_path(@message), notice: "Observers were successfully added.", status: :see_other
+    redirect_to message_path(@message, format: :html),
+                notice: "Observers were successfully added.",
+                status: :see_other
   rescue ActiveRecord::RecordInvalid
-    redirect_to message_path(@message), alert: "One or more observers could not be added.", status: :see_other
+    redirect_to message_path(@message, format: :html),
+                alert: "One or more observers could not be added.",
+                status: :see_other
   end
 
   def add_tag
