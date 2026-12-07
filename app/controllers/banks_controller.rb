@@ -4,24 +4,55 @@ class BanksController < ApplicationController
   before_action :set_access_to_secret, only: %i[show]
 
   def index
-    @banks = Bank.all
+    @banks = Bank.order(created_at: :desc)
   end
 
   def show
-    @deposits = @bank.deposits
-    @all_transfers = @bank.withdrawn_transfers.or(@bank.deposited_transfers).order(created_at: :desc)
-    @paid_payment_orders = @bank.payment_orders.joins(:receipt_attachment).where.not(active_storage_attachments: { id: nil })
-    @waiting_payment_orders = @bank.payment_orders.where(status: 'wait for payment')
-    @confirmed_swifts = @bank.swifts.where(confirmed: true)
-    @unconfirmed_unrejected_swifts = @bank.swifts.where(confirmed: [nil, false], rejected: [nil, false])
+    @deposits = @bank.deposits.order(created_at: :desc)
+    @all_transfers = @bank.withdrawn_transfers
+                          .or(@bank.deposited_transfers)
+                          .includes(:withdraw_from_bank, :deposited_to_bank)
+                          .order(created_at: :desc)
+
+    # Include legacy project SWIFTs and car-project SWIFTs, respecting the
+    # visibility rule used by the SWIFT module itself.
+    @swifts = Swift.visible_to(current_user)
+                   .with_bank_and_ci
+                   .where(bank_id: @bank.id)
+                   .order(created_at: :desc)
+
+    @confirmed_swifts = @swifts.where(confirmed: true)
+    @unconfirmed_unrejected_swifts = @swifts.where(
+      confirmed: [nil, false],
+      rejected: [nil, false]
+    )
+
+    @sum_unconfirmed_unrejected_swifts = 0
     @unconfirmed_unrejected_swifts.each do |swift|
-      if swift.currency == @bank.currency
-        @sum_unconfirmed_unrejected_swifts = @sum_unconfirmed_unrejected_swifts.to_i + swift.amount
-      else
-        swift.currency == "dollar" ? a = swift.amount * 3.67 : a = swift.amount / 3.67
-        @sum_unconfirmed_unrejected_swifts = @sum_unconfirmed_unrejected_swifts.to_i + a.to_i
-      end
+      converted_amount =
+        if swift.currency == @bank.currency
+          swift.amount
+        elsif swift.currency == "dollar"
+          swift.amount * 3.67
+        else
+          swift.amount / 3.67
+        end
+
+      @sum_unconfirmed_unrejected_swifts += converted_amount.to_i
     end
+
+    # Keep the existing bank-page behavior: show the PO reference, but mask
+    # confidential details in the view unless the user owns the order or has
+    # secret-order access.
+    @waiting_payment_orders = @bank.payment_orders
+      .includes(:user)
+      .where(status: "wait for payment")
+      .order(created_at: :desc)
+
+    @paid_payment_orders = @bank.payment_orders
+      .includes(:user)
+      .joins(:receipt_attachment)
+      .order(created_at: :desc)
   end
 
   def new
@@ -30,9 +61,8 @@ class BanksController < ApplicationController
 
   def create
     @bank = Bank.new(bank_params)
-
     if @bank.save
-      redirect_to @bank, notice: 'Bank was successfully created.'
+      redirect_to @bank, notice: "Bank was successfully created."
     else
       render :new
     end
@@ -43,7 +73,7 @@ class BanksController < ApplicationController
 
   def update
     if @bank.update(bank_params)
-      redirect_to @bank, notice: 'Bank was successfully updated.'
+      redirect_to @bank, notice: "Bank was successfully updated."
     else
       render :edit
     end
@@ -51,45 +81,47 @@ class BanksController < ApplicationController
 
   def export
     csv_data = Transaction.to_csv
-    send_data csv_data, filename: "transactions-#{Date.today}.csv", type: "text/csv"
+    send_data csv_data,
+              filename: "transactions-#{Date.today}.csv",
+              type: "text/csv"
   end
 
   def destroy
     @bank.destroy
-    redirect_to banks_url, notice: 'Bank was successfully destroyed.'
+    redirect_to banks_url, notice: "Bank was successfully destroyed."
   end
 
   def transactions
-    # Fetch transactions for the bank, including associated data to prevent N+1 query problem
     transactions = @bank.transactions.includes(:transactionable)
-
-    # Filter transactions by date range if provided
     if params[:start_date].present? && params[:end_date].present?
       start_date = Date.parse(params[:start_date])
       end_date = Date.parse(params[:end_date]).end_of_day
       transactions = transactions.where(created_at: start_date..end_date)
     end
 
-    # Sort transactions to show the latest ones first
-    transactions = transactions.order(created_at: :desc)
-
-    # Paginate the transactions using Kaminari
-    @transactions = transactions.page(params[:page]).per(30)  # Adjust 'per' to the number of transactions per page
+    @transactions = transactions
+      .order(created_at: :desc)
+      .page(params[:page])
+      .per(30)
   end
 
   def transaction
-    @transactions = Transaction.all.includes(:transactionable).order(created_at: :desc).page(params[:page]).per(30)
+    @transactions = Transaction
+      .includes(:bank, :transactionable)
+      .order(created_at: :desc)
+      .page(params[:page])
+      .per(30)
   end
-
-
-
 
   private
 
   def set_access_to_secret
-    if current_user.ceo? || current_user.cob? || current_user.admin? || (current_user.accounting? && current_user.is_manager ) || (current_user.procurement? && current_user.is_manager)
-      @access_to_secret = true
-    end
+    @access_to_secret =
+      current_user.ceo? ||
+      current_user.cob? ||
+      current_user.admin? ||
+      (current_user.accounting? && current_user.is_manager) ||
+      (current_user.procurement? && current_user.is_manager)
   end
 
   def set_bank

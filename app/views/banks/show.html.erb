@@ -1,600 +1,242 @@
-<div class="col-lg-10 mx-auto mt-5">
-	<section>
-		<div class="row mt-4 mb-3">
-				<div class="col-lg-6">
-		          <div class="d-flex justify-content-start">
-				<h4 class="text-uppercase"><%= @bank.name %></h4>
-				<p><%= @bank.kind ? "Exchange" : "Bank Account" %></p>
-			</div>
-		</div>
-		<div class="col-lg-6">
-		          <div class="d-flex justify-content-end">
-				<%= link_to 'View Transactions', transactions_bank_path(@bank), class: 'btn btn-primary btn-lg' %>
+<div class="carops pb-4">
+  <div class="small mb-3">
+    <%= link_to banks_path, class: "text-secondary" do %><i class="fa-solid fa-arrow-left me-1"></i> Banks<% end %>
+    <span class="text-muted mx-1">/</span>
+    <span class="text-dark"><%= @bank.name %></span>
+  </div>
 
-			</div>
-		</div>
-		</div>
-		<div class="row">
-			<div class="col-xl-6 col-md-12 mb-4">
-				<div class="card">
-					<div class="card-body">
-						<div class="d-flex justify-content-between p-md-1">
-							<div class="d-flex flex-row">
-								<div class="align-self-center">
-									<i class="fas fa-pencil-alt text-info fa-3x me-4"></i>
-								</div>
-								<div>
-									<h4>Current Balance <span style="font-size: 12px;"><%= @bank.currency %></span></h4>
-									<p class="mb-0">last update: <%= @bank.updated_at&.strftime('%b %d')  %></p>
-								</div>
-							</div>
-							<div class="align-self-center">
-								<h2 class="h1 mb-0"><%= number_with_delimiter(@bank.account_balance, delimiter: ',')  %></h2>
-							</div>
-						</div>
-					</div>
-				</div>
-			</div>
-			<div class="col-xl-6 col-md-12 mb-4">
-				<div class="card">
-					<div class="card-body">
-						<div class="d-flex justify-content-between p-md-1">
-							<div class="d-flex flex-row">
-								<div class="align-self-center">
-									<i class="far fa-comment-alt text-warning fa-3x me-4"></i>
-								</div>
-								<div>
-									<h4>Checked Balance</h4>
-									<p class="mb-0">last checked at: <%= @bank.checked_at&.strftime('%b %d') %></p>
-								</div>
-							</div>
-							<div class="align-self-center">
-								<h2 class="h1 mb-0"><%= number_with_delimiter(@bank.checked_balance, delimiter: ',')  %></h2>
-							</div>
-						</div>
-					</div>
-				</div>
-			</div>
-		</div>
-		<div class="row">
-			<div class="col-xl-6 col-md-12 mb-4">
-				<div class="card">
-					<div class="card-body">
-						<div class="d-flex justify-content-between p-md-1">
-							<div class="d-flex flex-row">
-								<div class="align-self-center">
-									<h2 class="h1 mb-0 me-4"><%= number_with_delimiter(@waiting_payment_orders.sum(:amount), delimiter: ',') %> <span style="font-size: 12px;"><%= @bank.currency %></span></h2>
-								</div>
-								<div>
-									<h4>Waiting Payment </h4>
-									<p class="mb-0">confirmed but not paid yet</p>
-								</div>
-							</div>
-							<div class="align-self-center">
-								<i class="far fa-heart text-danger fa-3x"></i>
-							</div>
-						</div>
-					</div>
-				</div>
-			</div>
-			<div class="col-xl-6 col-md-12 mb-4">
-				<div class="card">
-					<div class="card-body">
-						<div class="d-flex justify-content-between p-md-1">
-							<div class="d-flex flex-row">
-								<div class="align-self-center">
-									<h2 class="h1 mb-0 me-4"><%= number_with_delimiter(@sum_unconfirmed_unrejected_swifts, delimiter: ',') %><span style="font-size: 12px;"><%= @bank.currency %></span></h2>
-								</div>
-								<div>
-									<h4>Incomming Swifts</h4>
-									<p class="mb-0">not confirmed swifts</p>
-								</div>
-							</div>
-							<div class="align-self-center">
-								<i class="fas fa-wallet text-success fa-3x"></i>
-							</div>
-						</div>
-					</div>
-				</div>
-			</div>
-			<div class="col-xl-6 col-md-12 mb-4">
-				<div class="card">
-					<div class="card-body">
-						<div class="d-flex justify-content-between p-md-1">
-							<div class="d-flex flex-row">
-								<div class="align-self-center">
-								<h2 class="h1 mb-0 me-4"><%= number_with_delimiter(@bank.total_expected_balance, delimiter: ',') %><span style="font-size: 12px;"><%= @bank.currency %></span></h2>
-							</div>
-							<div>
-								<h4>Total Expected Balance </h4>
-								<p class="mb-0">balance + swifts - payments</p>
-							</div>
-						</div>
-						<div class="align-self-center">
-							<i class="fas fa-wallet text-success fa-3x"></i>
-						</div>
-					</div>
-				</div>
-			</div>
-		</div>
-	</div>
-</section>
-<div class="row mt-2">
-	<div class="col-12 shadow">
-		<div class="section">
-			<div class="row">
-				<div class="card mb-4 mb-lg-0">
-					<div class="row m-1">
-						<div class="col-lg">
-							<div class="d-flex justify-content-start">
-								<h4 class="text-secondary">Transfers</h4>
-							</div>
-						</div>
-					</div>
-					<div class="card-body p-0">
-						<row class="m-2">
-							<div class="col-sm">
-								<% if @all_transfers.present? %>
-								<table class="table">
-									<thead>
-										<tr>
-											<th scope="col" class="col-sm-1">#</th>
-											<th scope="col" class="col-sm-2">From</th>
-											<th scope="col" class="col-sm-2">To</th>
-											<th scope="col" class="col-sm-2"> Withdraw amount</th>
+  <header class="carops-heading carops-page-header">
+    <div>
+      <div class="carops-kicker">FINANCE / BANK ACCOUNT</div>
+      <h1><%= @bank.name %></h1>
+      <p>
+        <%= @bank.kind ? "Exchange account" : "Bank account" %>
+        <span class="mx-1">·</span><%= @bank.currency.to_s.upcase %>
+        <span class="mx-1">·</span>Account #<%= @bank.id %>
+      </p>
+    </div>
+    <div class="d-flex align-items-center flex-wrap gap-2">
+      <%= link_to transactions_bank_path(@bank), class: "carops-button" do %><i class="fa-solid fa-clock-rotate-left"></i> Account transactions<% end %>
+      <%= link_to "All transactions", transaction_banks_path, class: "btn btn-sm btn-light border" %>
+    </div>
+  </header>
 
+  <div class="carops-kpis mb-3">
+    <div class="carops-kpi">
+      <i class="fa-solid fa-wallet carops-blue"></i>
+      <strong><%= number_with_delimiter(@bank.account_balance, delimiter: ",") %></strong>
+      <span>Current balance · <%= @bank.currency.to_s.upcase %></span>
+      <small class="text-muted">Updated <%= @bank.updated_at&.strftime("%d %b %Y") || "—" %></small>
+    </div>
+    <div class="carops-kpi">
+      <i class="fa-solid fa-clipboard-check carops-amber"></i>
+      <strong><%= number_with_delimiter(@bank.checked_balance, delimiter: ",") %></strong>
+      <span>Checked balance · <%= @bank.currency.to_s.upcase %></span>
+      <small class="text-muted">Checked <%= @bank.checked_at&.strftime("%d %b %Y") || "—" %></small>
+    </div>
+    <div class="carops-kpi">
+      <i class="fa-solid fa-chart-line carops-green"></i>
+      <strong><%= number_with_delimiter(@bank.total_expected_balance, delimiter: ",") %></strong>
+      <span>Expected balance · <%= @bank.currency.to_s.upcase %></span>
+      <small class="text-muted">Balance + pending SWIFTs − waiting payments</small>
+    </div>
+    <div class="carops-kpi">
+      <i class="fa-solid fa-arrow-down-to-line carops-green"></i>
+      <strong><%= number_with_delimiter(@sum_unconfirmed_unrejected_swifts, delimiter: ",") %></strong>
+      <span>Pending incoming SWIFTs · <%= @bank.currency.to_s.upcase %></span>
+      <small class="text-muted"><%= @unconfirmed_unrejected_swifts.size %> awaiting deposit</small>
+    </div>
+    <div class="carops-kpi">
+      <i class="fa-solid fa-hourglass-half carops-amber"></i>
+      <strong><%= @waiting_payment_orders.size %></strong>
+      <span>Payment orders awaiting payment</span>
+      <small class="text-muted">Visible to your account</small>
+    </div>
+  </div>
 
+  <section class="carops-panel mb-3">
+    <header class="carops-heading">
+      <div><div class="carops-kicker">ACCOUNT MOVEMENTS</div><h2>Transfers <small class="text-muted">(<%= @all_transfers.size %>)</small></h2><small>Transfers into and out of this account.</small></div>
+    </header>
+    <div class="carops-table-wrap">
+      <table class="carops-table">
+        <thead><tr><th>Transfer</th><th>From</th><th>To</th><th class="text-end">Withdrawn</th><th class="text-end">Deposited</th><th class="text-end">Fee</th><th>Document</th><th>Status</th><th>Date</th><th class="text-end">Actions</th></tr></thead>
+        <tbody>
+          <% @all_transfers.each do |transfer| %>
+            <% rejected = transfer.rejected.present?; confirmed = transfer.confirmed.present?; status = rejected ? "Rejected" : confirmed ? "Confirmed" : "Awaiting confirmation"; status_class = rejected ? "text-danger" : confirmed ? "text-success" : "text-warning"; outgoing = transfer.withdraw_from == @bank.id %>
+            <tr>
+              <td class="text-nowrap"><strong>#<%= transfer.id %></strong><div class="small text-muted"><%= outgoing ? "Outgoing" : "Incoming" %></div></td>
+              <td><%= transfer.withdraw_from_bank&.name || "—" %></td>
+              <td><%= transfer.deposited_to_bank&.name || "—" %></td>
+              <td class="text-end text-nowrap"><strong class="text-danger"><%= number_with_delimiter(transfer.withdraw_amount, delimiter: ",") %></strong> <small><%= transfer.withdraw_from_bank&.currency.to_s.upcase %></small></td>
+              <td class="text-end text-nowrap"><strong class="text-success"><%= number_with_delimiter(transfer.deposited_amount, delimiter: ",") %></strong> <small><%= transfer.deposited_to_bank&.currency.to_s.upcase %></small></td>
+              <td class="text-end"><%= number_with_delimiter(transfer.wage.to_i, delimiter: ",") %></td>
+              <td>
+                <% if transfer.document.attached? %>
+                  <%= link_to url_for(transfer.document), target: "_blank", rel: "noopener" do %><i class="fa-solid fa-paperclip me-1"></i> Document<% end %>
+                <% else %><span class="text-muted">—</span><% end %>
+              </td>
+              <td><span class="<%= status_class %> fw-semibold"><%= status %></span>
+                <% if confirmed %><div class="small text-muted"><%= transfer.confirmed_at&.strftime("%d %b %Y") %></div><% elsif rejected %><div class="small text-muted"><%= transfer.rejected_at&.strftime("%d %b %Y") %></div><% end %>
+              </td>
+              <td class="text-nowrap"><%= transfer.created_at&.strftime("%d %b %Y") %></td>
+              <td class="text-end">
+                <% if !confirmed && !rejected && current_user.ceo? %>
+                  <div class="d-flex justify-content-end gap-1">
+                    <%= button_to "Confirm", confirm_transfer_path(transfer), method: :patch, form: { class: "m-0", data: { turbo_confirm: "Confirm this transfer? This action cannot be undone." } }, class: "btn btn-sm btn-outline-success" %>
+                    <%= button_to "Reject", reject_transfer_path(transfer), method: :patch, form: { class: "m-0", data: { turbo_confirm: "Reject this transfer? This action cannot be undone." } }, class: "btn btn-sm btn-outline-danger" %>
+                  </div>
+                <% else %><span class="text-muted">—</span><% end %>
+              </td>
+            </tr>
+          <% end %>
+          <% if @all_transfers.empty? %><tr><td colspan="10"><div class="carops-empty">No transfers recorded for this account.</div></td></tr><% end %>
+        </tbody>
+      </table>
+    </div>
+  </section>
 
-											<th scope="col" class="col-sm-2">Deposite amount</th>
-											<th scope="col" class="col-sm-2">Wage</th>
-											<th scope="col" class="col-sm-2">Document</th>
-											<th scope="col" class="col-sm-2">Status</th>
-											<th scope="col" style="text-align: right;" class="col-sm-3 text-right">Actions</th>
+  <section class="carops-panel mb-3">
+    <header class="carops-heading"><div><div class="carops-kicker">ACCOUNT MOVEMENTS</div><h2>Deposits <small class="text-muted">(<%= @deposits.size %>)</small></h2></div></header>
+    <div class="carops-table-wrap">
+      <table class="carops-table">
+        <thead><tr><th>Deposit</th><th class="text-end">Amount</th><th>Details</th><th>Document</th><th>Date</th></tr></thead>
+        <tbody>
+          <% @deposits.each do |deposit| %>
+            <tr>
+              <td class="text-nowrap"><strong>#<%= deposit.id %></strong></td>
+              <td class="text-end text-nowrap fw-bold text-success"><%= number_with_delimiter(deposit.amount, delimiter: ",") %> <small><%= @bank.currency.to_s.upcase %></small></td>
+              <td><%= deposit.details.presence || "—" %></td>
+              <td>
+                <% if deposit.document.attached? %><%= link_to url_for(deposit.document), target: "_blank", rel: "noopener" do %><i class="fa-solid fa-paperclip me-1"></i> Document<% end %><% else %><span class="text-muted">—</span><% end %>
+              </td>
+              <td class="text-nowrap"><%= deposit.created_at&.strftime("%d %b %Y") %></td>
+            </tr>
+          <% end %>
+          <% if @deposits.empty? %><tr><td colspan="5"><div class="carops-empty">No deposits recorded for this account.</div></td></tr><% end %>
+        </tbody>
+      </table>
+    </div>
+  </section>
 
-										</tr>
-									</thead>
-									<tbody>
-										<% @all_transfers.each do |transfer| %>
-										<tr style="font-size: 12px;" class="<%= 
-										if transfer.confirmed.present?
-											'table-success'
-										elsif transfer.rejected.present?
-											'table-danger'
-										else
-											'table-warning'
-										end
+  <section class="carops-panel mb-3">
+    <header class="carops-heading">
+      <div><div class="carops-kicker">INCOMING TRANSFERS</div><h2>SWIFTs <small class="text-muted">(<%= @swifts.size %>)</small></h2><small>Legacy project SWIFTs and car-project SWIFTs are shown together.</small></div>
+      <%= link_to "All SWIFTs", swifts_path, class: "btn btn-sm btn-light border" %>
+    </header>
+    <div class="carops-table-wrap">
+      <table class="carops-table">
+        <thead><tr><th>SWIFT</th><th class="text-end">Amount</th><th class="text-end">Deposited</th><th>Sender</th><th>Project / Car project</th><th>Type / Status</th><th>Documents / Note</th><th class="text-end">Actions</th></tr></thead>
+        <tbody>
+          <% @swifts.each do |swift| %>
+            <% rejected = swift.rejected?; confirmed = swift.confirmed? && !rejected; swift_color = rejected ? "#c12d40" : confirmed ? "#16834f" : "#c08a28"; legacy_project = swift.ci&.project || swift.project %>
+            <tr>
+              <td class="text-nowrap" style="border-left:4px solid <%= swift_color %>;">
+                <strong>#<%= swift.id %></strong>
+                <% if swift.announce? %><i class="fa-solid fa-bullhorn text-success ms-1" title="Announced"></i><% end %>
+                <div class="small text-muted"><%= swift.created_at&.strftime("%d %b %Y") %></div>
+              </td>
+              <td class="text-end text-nowrap"><strong><%= number_with_delimiter(swift.amount, delimiter: ",") %></strong> <small><%= swift.currency.to_s.upcase %></small></td>
+              <td class="text-end text-nowrap"><%= swift.deposited_amount.present? ? number_with_delimiter(swift.deposited_amount, delimiter: ",") : "—" %> <small><%= @bank.currency.to_s.upcase if swift.deposited_amount.present? %></small></td>
+              <td><strong><%= swift.from.presence || "—" %></strong><div class="small text-muted">To <%= swift.bank&.name || @bank.name %></div></td>
+              <td>
+                <% if swift.car_project.present? %>
+                  <%= link_to car_path(swift.car_project) do %><i class="fa-solid fa-car-side me-1"></i><%= swift.car_project.external_key %><% end %>
+                  <% unless swift.car_project.active? %><div class="small text-muted">Archived car project</div><% end %>
+                <% elsif legacy_project.present? %>
+                  <%= link_to legacy_project.number, project_path(legacy_project) %>
+                <% else %><span class="text-muted">No project linked</span><% end %>
+              </td>
+              <td>
+                <strong><%= swift.advance? ? "Advance" : "Balance" %></strong>
+                <div class="small fw-semibold" style="color:<%= swift_color %>;"><%= rejected ? "Rejected" : confirmed ? "Confirmed" : "Awaiting deposit" %></div>
+                <% if rejected %><small class="text-muted"><%= swift.rejected_at&.strftime("%d %b %Y, %H:%M") %></small><% elsif confirmed %><small class="text-muted"><%= swift.confirm_at&.strftime("%d %b %Y, %H:%M") %></small><% end %>
+              </td>
+              <td>
+                <% swift.documents.each do |file| %><div class="mb-1"><%= link_to rails_blob_path(file, disposition: "attachment"), class: "small" do %><i class="fa-solid fa-paperclip me-1"></i><%= file.filename %><% end %></div><% end %>
+                <% if swift.note.present? %><details><summary class="small text-muted">View note</summary><div class="small text-break mt-1"><%= swift.note %></div></details><% end %>
+                <% if swift.documents.empty? && swift.note.blank? %><span class="text-muted">—</span><% end %>
+              </td>
+              <td class="text-end">
+                <% if swift.confirmable_by?(current_user) %>
+                  <div class="d-flex justify-content-end flex-wrap gap-1">
+                    <%= link_to "Confirm", edit_amount_before_confirm_swift_path(swift), data: { controller: "bs-modal-form" }, class: "btn btn-sm btn-outline-success" %>
+                    <%= button_to "Reject", reject_swift_path(swift), method: :patch, form: { class: "m-0", data: { turbo_confirm: "Reject this SWIFT?" } }, class: "btn btn-sm btn-outline-danger" %>
+                  </div>
+                <% else %><span class="text-muted">—</span><% end %>
+              </td>
+            </tr>
+          <% end %>
+          <% if @swifts.empty? %><tr><td colspan="8"><div class="carops-empty">No visible SWIFT transfers for this account.</div></td></tr><% end %>
+        </tbody>
+      </table>
+    </div>
+  </section>
 
-									%>">
-									<th scope="row">
-										<% if transfer.withdraw_from == @bank.id %>
-										    <i class="bi bi-arrow-down-circle-fill text-danger"></i>
-										  <% elsif transfer.deposited_to == @bank.id %>
-										    <i class="bi bi-arrow-up-circle-fill text-success"></i>
-										  <% end %>
-										<%= transfer.id %>
-										  
-									</th>
-									<td><%= transfer.withdraw_from_bank.name %></td>
-									<td><%= transfer.deposited_to_bank.name %></td>
-									<td class="fw-bold text-danger"><%= number_with_delimiter(transfer.withdraw_amount, delimiter: ',') %> <small>	<%= transfer.withdraw_from_bank.currency %></small></td>
-									<td class="fw-bold text-success"><%= number_with_delimiter(transfer.deposited_amount, delimiter: ',') %> <small>	<%= transfer.deposited_to_bank.currency %></small></td>
-									<td><%= transfer.wage.to_i %></td>
-									<td>
-										<% if transfer.document.attached? %>
-				<%= link_to 'View Document', url_for(transfer.document), target: '_blank' %>
-				<% else %>
-				no document
-				<% end %>
-									</td>
-									
-									<td><%= 
-									if transfer.confirmed.present?
-										"Confirmed at #{transfer.confirmed_at&.strftime('%b %d')}"
-									elsif transfer.rejected.present?
-										"Rejected at #{transfer.rejected_at&.strftime('%b %d')}" 
-									else
-										'Wait for Confirm'
-									end
-								%></td>
-								<td style="text-align: right;">
-									<% if !transfer.confirmed && !transfer.rejected && current_user.ceo? %>
-									<%= link_to confirm_transfer_path(transfer), data: { turbo_method: :patch, turbo_confirm: 'Are you sure you want to confirm this transfer, this action can not be undo!' } do %>
-									<i class="bi bi-calendar2-check-fill" style="color: green;"></i>
-									<% end %>
-									|
-									<%= link_to reject_transfer_path(transfer), data: { turbo_method: :patch, turbo_confirm: 'Are you sure you want to reject this transfer, this action can not be undo!' } do %>
-									<i class="bi bi-calendar-x-fill" style="color: red;"></i>
-									<% end %>
+  <div class="row g-3">
+    <div class="col-xl-6">
+      <section class="carops-panel h-100">
+        <header class="carops-heading"><div><div class="carops-kicker">OUTGOING PAYMENTS</div><h2>Awaiting payment <small class="text-muted">(<%= @waiting_payment_orders.size %>)</small></h2></div></header>
+        <div class="carops-table-wrap">
+          <table class="carops-table">
+            <thead><tr><th>Payment order</th><th class="text-end">Amount</th><th>Details</th><th>Requester</th><th>Date</th></tr></thead>
+            <tbody>
+              <% @waiting_payment_orders.each do |payment_order| %>
+                <% confidential = payment_order.mahramane? && payment_order.user_id != current_user.id && !@access_to_secret %>
+                <tr>
+                  <td class="text-nowrap">
+                    <%= link_to "PO ##{payment_order.id}", payment_order_path(payment_order) %>
+                    <% if confidential %><div class="small text-muted">Confidential</div><% elsif payment_order.mahramane? %><div class="small text-success fw-semibold">Mahramane</div><% elsif payment_order.is_rahkarsazan? %><div class="small text-warning fw-semibold">Rahkarsazan</div><% end %>
+                  </td>
+                  <% if confidential %>
+                    <td class="text-muted">Hidden</td><td class="text-muted">Hidden</td><td class="text-muted">Hidden</td><td class="text-muted">Hidden</td>
+                  <% else %>
+                    <td class="text-end text-nowrap fw-bold"><%= number_with_delimiter(payment_order.amount, delimiter: ",") %> <small><%= payment_order.currency.to_s.upcase %></small></td>
+                    <td><%= payment_order.details.presence || "—" %></td>
+                    <td><%= payment_order.user&.name || "—" %></td>
+                    <td class="text-nowrap"><%= payment_order.created_at&.strftime("%d %b %Y") %></td>
+                  <% end %>
+                </tr>
+              <% end %>
+              <% if @waiting_payment_orders.empty? %><tr><td colspan="5"><div class="carops-empty">No visible payment orders are awaiting payment.</div></td></tr><% end %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
 
-									<% end %>
-
-
-								</td>
-							</tr>
-							<% end %>
-						</tbody>
-					</table>
-					<% end %>
-				</div>
-			</row>
-		</div>
-	</div>
+    <div class="col-xl-6">
+      <section class="carops-panel h-100">
+        <header class="carops-heading"><div><div class="carops-kicker">PAYMENT RECORDS</div><h2>Paid payment orders <small class="text-muted">(<%= @paid_payment_orders.size %>)</small></h2></div></header>
+        <div class="carops-table-wrap">
+          <table class="carops-table">
+            <thead><tr><th>Payment order</th><th class="text-end">Amount</th><th class="text-end">Exchange amount</th><th>Receipt / Details</th><th>Date</th></tr></thead>
+            <tbody>
+              <% @paid_payment_orders.each do |payment_order| %>
+                <% confidential = payment_order.mahramane? && payment_order.user_id != current_user.id && !@access_to_secret %>
+                <tr>
+                  <td class="text-nowrap">
+                    <%= link_to "PO ##{payment_order.id}", payment_order_path(payment_order) %>
+                    <% if confidential %><div class="small text-muted">Confidential</div><% elsif payment_order.mahramane? %><div class="small text-success fw-semibold">Mahramane</div><% elsif payment_order.is_rahkarsazan? %><div class="small text-warning fw-semibold">Rahkarsazan</div><% end %>
+                  </td>
+                  <% if confidential %>
+                    <td class="text-muted">Hidden</td><td class="text-muted">Hidden</td><td class="text-muted">Hidden</td><td class="text-muted">Hidden</td>
+                  <% else %>
+                    <td class="text-end text-nowrap fw-bold"><%= number_with_delimiter(payment_order.amount, delimiter: ",") %> <small><%= payment_order.currency.to_s.upcase %></small></td>
+                    <td class="text-end text-nowrap"><%= payment_order.exchange_amount.present? ? number_with_delimiter(payment_order.exchange_amount, delimiter: ",") : "—" %></td>
+                    <td>
+                      <% if payment_order.receipt.attached? %><%= link_to url_for(payment_order.receipt), target: "_blank", rel: "noopener" do %><i class="fa-solid fa-paperclip me-1"></i> Receipt<% end %><% end %>
+                      <% if payment_order.details.present? %><details class="mt-1"><summary class="small text-muted">Details</summary><div class="small text-break mt-1"><%= payment_order.details %></div></details><% end %>
+                    </td>
+                    <td class="text-nowrap"><%= payment_order.paid_at&.strftime("%d %b %Y") || payment_order.created_at&.strftime("%d %b %Y") %></td>
+                  <% end %>
+                </tr>
+              <% end %>
+              <% if @paid_payment_orders.empty? %><tr><td colspan="5"><div class="carops-empty">No visible paid payment orders with receipts.</div></td></tr><% end %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
 </div>
-</div>
-</div>
-</div>
-<div class="row mt-2">
-	<div class="col-12 shadow">
-		<div class="section">
-			<div class="row">
-				<div class="card mb-4 mb-lg-0">
-					<div class="row m-1">
-						<div class="col-lg">
-							<div class="d-flex justify-content-start">
-								<h4 class="text-secondary">Deposits</h4>
-							</div>
-						</div>
-					</div>
-					<div class="card-body p-0">
-						<row class="m-2">
-							<div class="col-sm">
-								<% if @deposits.present? %>
-								<table class="table">
-									<thead>
-										<tr>
-											<th scope="col" class="col-sm-1">#</th>
-											<th scope="col" class="col-sm-2">Amount</th>
-											<th scope="col" class="col-sm-6">Deatils</th>
-											<th scope="col" class="col-sm-2">Document</th>
-										</tr>
-									</thead>
-									<tbody>
-										<% @deposits.each do |deposit| %>
-										<tr style="font-size: 12px;">
-									<th scope="row">
-										
-										<%= deposit.id %>
-										  
-									</th>
-									<td><%= deposit.amount %></td>
-									<td><%= deposit.details %></td>
-									<td>
-										<% if deposit.document.attached? %>
-										<%= link_to 'View Document', url_for(deposit.document), target: '_blank' %>
-										<% else %>
-										no document
-										<% end %>
-									</td>
-							</tr>
-							<% end %>
-						</tbody>
-					</table>
-					<% end %>
-				</div>
-			</row>
-		</div>
-	</div>
-</div>
-</div>
-</div>
-</div>
-<div class="row mt-1">
-	<div class="col-lg-6 shadow">
-		<div class="section">
-			<div class="row">
-				<div class="card mb-4 mb-lg-0">
-					<div class="row m-1">
-						<div class="col-lg">
-							<div class="d-flex justify-content-start">
-								<h4 class="text-secondary">Incomming Swifts</h4>
-							</div>
-						</div>
-
-					</div>
-					<% if user_signed_in? && @unconfirmed_unrejected_swifts.present? %>
-					<div class="card-body p-0">
-						<row class="m-2">
-							<div class="col-sm">
-								<table class="table">
-									<thead>
-										<tr>
-											<th scope="col" class="col-sm-1">#</th>
-											<th scope="col" class="col-sm-2">Amount</th>
-											<th scope="col" class="col-sm-2">Deposited</th>
-
-											<th scope="col" class="col-sm-2">To</th>
-											<th scope="col" class="col-sm-2">Project</th>
-
-
-
-											<th scope="col" class="col-sm-2">Status</th>
-											<th scope="col" style="text-align: right;" class="col-sm-3 text-right">Actions</th>
-
-										</tr>
-									</thead>
-									<tbody>
-										<% @unconfirmed_unrejected_swifts.order(created_at: :desc).each do |swift| %>
-										<tr style="font-size: 12px;" class="<%= 
-										if swift.confirmed.present?
-											'table-success'
-										elsif swift.rejected.present?
-											'table-danger'
-										else
-											'table-warning'
-										end
-
-									%>">
-									<th scope="row">
-										<%= swift.id %>
-									</th>
-									<td class="fw-bold"><%= number_with_delimiter(swift.amount, delimiter: ',') %></td>
-									<td class="fw-bold"><%= number_with_delimiter(swift.deposited_amount, delimiter: ',') %></td>
-									<td><%= swift.bank.name %></td>
-									<% if swift.ci.present?%>
-									<td><%= link_to swift.ci.project.number, project_path(swift.ci.project) %></td>
-									<% else %>
-									<td><%= link_to swift.project.number, project_path(swift.project) %></td>
-
-									<% end %>
-									<td><%= 
-									if swift.confirmed.present?
-										"Confirmed at #{swift.confirm_at&.strftime('%b %d')}"
-									elsif swift.rejected.present?
-										"Rejected at #{swift.rejected_at&.strftime('%b %d')}" 
-									else
-										'Wait for deposite'
-									end
-								%></td>
-								<td style="text-align: right;">
-									<% if !swift.confirmed && !swift.rejected && current_user.accounting? %>
-									<%= link_to confirm_swift_path(swift), data: { turbo_method: :patch, turbo_confirm: 'Are you sure you want to confirm this swift, this action can not be undo!' } do %>
-									<i class="bi bi-calendar2-check-fill" style="color: green;"></i>
-									<% end %>
-									|
-									<%= link_to reject_swift_path(swift), data: { turbo_method: :patch, turbo_confirm: 'Are you sure you want to reject this swift, this action can not be undo!' } do %>
-									<i class="bi bi-calendar-x-fill" style="color: red;"></i>
-									<% end %>
-
-									<% end %>
-
-
-								</td>
-							</tr>
-							<% end %>
-						</tbody>
-					</table>
-
-				</div>
-			</row>
-		</div>
-		<% end %>
-	</div>
-</div>
-</div>
-</div>
-<div class="col-lg-1"></div>
-<div class="col-lg-5 shadow">
-	<div class="section">
-		<div class="row">
-			<div class="card mb-4 mb-lg-0">
-				<div class="row m-1">
-					<div class="col-lg">
-						<div class="d-flex justify-content-start">
-							<h4 class="text-secondary">Wait For Payment</h4>
-						</div>
-					</div>
-
-				</div>
-				<% if user_signed_in? && @waiting_payment_orders.present? %>
-				<div class="card-body p-0">
-					<row class="m-2">
-						<div class="col-sm">
-							<table class="table">
-								<thead>
-									<tr>
-										<th scope="col" class="col-sm-1">#</th>
-										<th scope="col" class="col-sm-2">Amount</th>
-										<th scope="col" class="col-sm-6">Details</th>
-										<th scope="col" style="text-align: right;" class="col-sm-2 text-right">Issue Date</th>
-									</tr>
-								</thead>
-								<tbody>
-									<% @waiting_payment_orders.order(created_at: :desc).each do |payment_order| %>
-									<tr style="font-size: 12px;" class="<%= case payment_order.user.role
-								when 'accounting' then 'table-warning'
-								when 'procurement' then 'table-success'
-								when 'sales' then 'table-info'
-								else ''
-									end %>">
-									<th scope="row">
-										<%= link_to payment_order.id, payment_order_path(payment_order), class: "notifLink" %>
-									</th>
-									 <% if payment_order.mahramane && payment_order.user != current_user && !@access_to_secret %>
-									 <td class="fw-bold">hidden</td>
-									<td>hidden</td>
-									
-									<td style="text-align: right;">hidden</td>
-									 <% else %>
-									<td class="fw-bold"><%= number_with_delimiter(payment_order.amount, delimiter: ',') %></td>
-									<td><%= payment_order.details %></td>
-									
-									<td style="text-align: right;"><%= payment_order.created_at.strftime('%d %b') %></td>
-									<% end %>
-								</tr>
-								<% end %>
-							</tbody>
-						</table>
-						
-
-					</div>
-				</row>
-			</div>
-			<% end %>
-		</div>
-	</div>
-</div>
-</div>
-</div>
-<div class="row mt-2">
-	<div class="col-lg-6 shadow">
-		<div class="section">
-			<div class="row">
-				<div class="card mb-4 mb-lg-0">
-					<div class="row m-1">
-						<div class="col-lg">
-							<div class="d-flex justify-content-start">
-								<h4 class="text-secondary">Latest Swifts</h4>
-							</div>
-						</div>
-
-					</div>
-					<% if user_signed_in? && @confirmed_swifts.present? %>
-					<div class="card-body p-0">
-						<row class="m-2">
-							<div class="col-sm">
-								<table class="table">
-									<thead>
-										<tr>
-											<th scope="col" class="col-sm-1">#</th>
-											<th scope="col" class="col-sm-2">Amount</th>
-											<th scope="col" class="col-sm-2">Deposited</th>
-											<th scope="col" class="col-sm-2">To</th>
-											<th scope="col" class="col-sm-2">Project</th>
-
-
-
-											<th scope="col" class="col-sm-2">Status</th>
-											<th scope="col" style="text-align: right;" class="col-sm-3 text-right">Actions</th>
-
-										</tr>
-									</thead>
-									<tbody>
-										<% @confirmed_swifts.order(created_at: :desc).each do |swift| %>
-										<tr style="font-size: 12px;" class="<%= 
-										if swift.confirmed.present?
-											'table-success'
-										elsif swift.rejected.present?
-											'table-danger'
-										else
-											'table-warning'
-										end
-
-									%>">
-									<th scope="row">
-										<%= swift.id %>
-									</th>
-									<td class="fw-bold"><%= number_with_delimiter(swift.amount, delimiter: ',') %></td>
-									<td class="fw-bold"><%= number_with_delimiter(swift.deposited_amount, delimiter: ',') %></td>
-									<td><%= swift.bank.name %></td>
-									<% if swift.ci.present?%>
-									<td><%= link_to swift.ci.project.number, project_path(swift.ci.project) %></td>
-									<% else %>
-									<td><%= link_to swift.project.number, project_path(swift.project) %></td>
-
-									<% end %>
-									<td><%= 
-									if swift.confirmed.present?
-										"Confirmed at #{swift.confirm_at&.strftime('%b %d')}"
-									elsif swift.rejected.present?
-										"Rejected at #{swift.rejected_at&.strftime('%b %d')}" 
-									else
-										'Wait for deposite'
-									end
-								%></td>
-								<td style="text-align: right;">
-									<% if !swift.confirmed && !swift.rejected && current_user.accounting? %>
-									<%= link_to confirm_swift_path(swift), data: { turbo_method: :patch, turbo_confirm: 'Are you sure you want to confirm this swift, this action can not be undo!' } do %>
-									<i class="bi bi-calendar2-check-fill" style="color: green;"></i>
-									<% end %>
-									|
-									<%= link_to reject_swift_path(swift), data: { turbo_method: :patch, turbo_confirm: 'Are you sure you want to reject this swift, this action can not be undo!' } do %>
-									<i class="bi bi-calendar-x-fill" style="color: red;"></i>
-									<% end %>
-
-									<% end %>
-
-
-								</td>
-							</tr>
-							<% end %>
-						</tbody>
-					</table>
-
-				</div>
-			</row>
-		</div>
-		<% end %>
-	</div>
-</div>
-</div>
-</div>
-<div class="col-lg-1"></div>
-<div class="col-lg-5 shadow">
-	<div class="section">
-		<div class="row">
-			<div class="card mb-4 mb-lg-0">
-				<div class="row m-1">
-					<div class="col-lg">
-						<div class="d-flex justify-content-start">
-							<h4 class="text-secondary">Latest Payment Orders</h4>
-						</div>
-					</div>
-
-				</div>
-				<% if user_signed_in? && @paid_payment_orders.present? %>
-				<div class="card-body p-0">
-					<row class="m-2">
-						<div class="col-sm">
-							<table class="table">
-								<thead>
-									<tr>
-										<th scope="col" class="col-sm-1">#</th>
-										<th scope="col" class="col-sm-2">Amount</th>
-										<th scope="col" class="col-sm-2">Deposited</th>
-										<th scope="col" class="col-sm-6">Details</th>
-										<th scope="col" style="text-align: right;" class="col-sm-2 text-right">Issue Date</th>
-									</tr>
-								</thead>
-								<tbody>
-									<% @paid_payment_orders.order(created_at: :desc).each do |payment_order| %>
-									<tr style="font-size: 12px;" class="<%= case payment_order.user.role
-								when 'accounting' then 'table-warning'
-								when 'procurement' then 'table-success'
-								when 'sales' then 'table-info'
-								else ''
-									end %>">
-									<th scope="row">
-										<%= link_to payment_order.id, payment_order_path(payment_order), class: "notifLink" %>
-									</th>
-									<% if payment_order.mahramane && payment_order.user != current_user && !@access_to_secret %>
-									<td class="fw-bold">hidden</td>
-									<td class="fw-bold">hidden</td>
-
-									<td>hidden</td>
-									<td style="text-align: right;">hidden</td>
-									<% else %>
-									<td class="fw-bold"><%= number_with_delimiter(payment_order.amount, delimiter: ',') %></td>
-									<td class="fw-bold"><%= number_with_delimiter(payment_order.exchange_amount, delimiter: ',') %></td>
-
-									<td><%= payment_order.details %></td>
-									<td style="text-align: right;"><%= payment_order.created_at.strftime('%d %b') %></td>
-									<% end %>
-								</tr>
-								<% end %>
-							</tbody>
-						</table>
-						
-
-					</div>
-				</row>
-			</div>
-			<% end %>
-		</div>
-	</div>
-</div>
-</div>
-</div>
-</div>
-</div>
-
-
