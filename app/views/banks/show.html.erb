@@ -21,43 +21,57 @@
     </div>
   </header>
 
-  <div class="carops-kpis mb-3">
-    <div class="carops-kpi">
+  <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 row-cols-xxl-5 g-2 mb-3">
+    <div class="col"><div class="carops-kpi h-100" style="min-width:0;">
       <i class="fa-solid fa-wallet carops-blue"></i>
-      <strong><%= number_with_delimiter(@bank.account_balance, delimiter: ",") %></strong>
+      <strong style="font-size:clamp(19px, 2vw, 26px); overflow-wrap:anywhere; margin-top:12px;"><%= number_with_delimiter(@bank.account_balance, delimiter: ",") %></strong>
       <span>Current balance · <%= @bank.currency.to_s.upcase %></span>
       <small class="text-muted">Updated <%= @bank.updated_at&.strftime("%d %b %Y") || "—" %></small>
-    </div>
-    <div class="carops-kpi">
+    </div></div>
+    <div class="col"><div class="carops-kpi h-100" style="min-width:0;">
       <i class="fa-solid fa-clipboard-check carops-amber"></i>
-      <strong><%= number_with_delimiter(@bank.checked_balance, delimiter: ",") %></strong>
+      <strong style="font-size:clamp(19px, 2vw, 26px); overflow-wrap:anywhere; margin-top:12px;"><%= number_with_delimiter(@bank.checked_balance, delimiter: ",") %></strong>
       <span>Checked balance · <%= @bank.currency.to_s.upcase %></span>
       <small class="text-muted">Checked <%= @bank.checked_at&.strftime("%d %b %Y") || "—" %></small>
-    </div>
-    <div class="carops-kpi">
+    </div></div>
+    <div class="col"><div class="carops-kpi h-100" style="min-width:0;">
       <i class="fa-solid fa-chart-line carops-green"></i>
-      <strong><%= number_with_delimiter(@bank.total_expected_balance, delimiter: ",") %></strong>
+      <strong style="font-size:clamp(19px, 2vw, 26px); overflow-wrap:anywhere; margin-top:12px;"><%= number_with_delimiter(@bank.total_expected_balance, delimiter: ",") %></strong>
       <span>Expected balance · <%= @bank.currency.to_s.upcase %></span>
       <small class="text-muted">Balance + pending SWIFTs − waiting payments</small>
-    </div>
-    <div class="carops-kpi">
+    </div></div>
+    <div class="col"><div class="carops-kpi h-100" style="min-width:0;">
       <i class="fa-solid fa-arrow-down-to-line carops-green"></i>
-      <strong><%= number_with_delimiter(@sum_unconfirmed_unrejected_swifts, delimiter: ",") %></strong>
+      <strong style="font-size:clamp(19px, 2vw, 26px); overflow-wrap:anywhere; margin-top:12px;"><%= number_with_delimiter(@sum_unconfirmed_unrejected_swifts, delimiter: ",") %></strong>
       <span>Pending incoming SWIFTs · <%= @bank.currency.to_s.upcase %></span>
-      <small class="text-muted"><%= @unconfirmed_unrejected_swifts.size %> awaiting deposit</small>
-    </div>
-    <div class="carops-kpi">
+      <small class="text-muted"><%= @pending_swift_count %> awaiting deposit</small>
+    </div></div>
+    <div class="col"><div class="carops-kpi h-100" style="min-width:0;">
       <i class="fa-solid fa-hourglass-half carops-amber"></i>
-      <strong><%= @waiting_payment_orders.size %></strong>
+      <strong style="font-size:clamp(19px, 2vw, 26px); overflow-wrap:anywhere; margin-top:12px;"><%= @waiting_payment_count %></strong>
       <span>Payment orders awaiting payment</span>
-      <small class="text-muted">Visible to your account</small>
-    </div>
+      <small class="text-muted">All waiting orders; confidential details remain masked</small>
+    </div></div>
   </div>
 
-  <section class="carops-panel mb-3">
+  <nav class="carops-tabs flex-wrap" aria-label="Bank account sections">
+    <a href="#swifts">SWIFTs</a>
+    <a href="#waiting">Awaiting payment</a>
+    <a href="#paid">Paid orders</a>
+    <a href="#transfers">Transfers</a>
+    <a href="#deposits">Deposits</a>
+  </nav>
+  <section id="transfers" style="scroll-margin-top: 85px;" class="carops-panel mb-3">
     <header class="carops-heading">
-      <div><div class="carops-kicker">ACCOUNT MOVEMENTS</div><h2>Transfers <small class="text-muted">(<%= @all_transfers.size %>)</small></h2><small>Transfers into and out of this account.</small></div>
+      <div><div class="carops-kicker">ACCOUNT MOVEMENTS</div><h2>Transfers <small class="text-muted">(<%= @section_totals[:transfers] %>)</small></h2><small>Transfers into and out of this account.</small></div>
     </header>
+    <%= form_tag bank_path(@bank, anchor: "transfers"), method: :get, class: "row g-2 align-items-end mb-3", data: { turbo: false } do %>
+      <% @section_query.except("transfers_q", "transfers_status", "transfers_per", "transfers_page").each do |name, value| %><%= hidden_field_tag name, value, id: nil %><% end %>
+      <div class="col-12 col-sm-6 col-lg"><%= label_tag :transfers_q, "Search", class: "form-label small mb-1" %><%= search_field_tag :transfers_q, params[:transfers_q], placeholder: "Transfer ID or bank name", class: "form-control", maxlength: 150 %></div>
+      <div class="col-12 col-sm-6 col-lg"><%= label_tag :transfers_status, "Filter", class: "form-label small mb-1" %><%= select_tag :transfers_status, options_for_select([["Awaiting confirmation", "pending"], ["Confirmed", "confirmed"], ["Rejected", "rejected"]], params[:transfers_status]), include_blank: "All", class: "form-select" %></div>
+      <div class="col-12 col-sm-6 col-lg"><%= label_tag :transfers_per, "Per page", class: "form-label small mb-1" %><%= select_tag :transfers_per, options_for_select([10, 25, 50, 100], params[:transfers_per].presence || 10), class: "form-select" %></div>
+      <div class="col-12 col-sm-auto d-flex flex-wrap gap-2"><%= submit_tag "Apply", class: "carops-button" %><%= link_to "Reset", bank_path(@bank, @section_query.except("transfers_q", "transfers_status", "transfers_per", "transfers_page").merge(anchor: "transfers")), class: "btn btn-light border" %></div>
+    <% end %>
     <div class="carops-table-wrap">
       <table class="carops-table">
         <thead><tr><th>Transfer</th><th>From</th><th>To</th><th class="text-end">Withdrawn</th><th class="text-end">Deposited</th><th class="text-end">Fee</th><th>Document</th><th>Status</th><th>Date</th><th class="text-end">Actions</th></tr></thead>
@@ -90,14 +104,24 @@
               </td>
             </tr>
           <% end %>
-          <% if @all_transfers.empty? %><tr><td colspan="10"><div class="carops-empty">No transfers recorded for this account.</div></td></tr><% end %>
+          <% if @all_transfers.empty? %><tr><td colspan="10"><div class="carops-empty">No transfers match your filters.</div></td></tr><% end %>
         </tbody>
       </table>
     </div>
+  <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mt-3">
+      <small class="text-muted"><% if @all_transfers.total_count.positive? %>Showing <%= @all_transfers.offset_value + 1 %>–<%= @all_transfers.offset_value + @all_transfers.size %> of <%= number_with_delimiter(@all_transfers.total_count) %><% else %>0 results<% end %></small>
+      <div class="mw-100"><%= paginate @all_transfers, param_name: :transfers_page, params: { anchor: "transfers" } %></div>
+    </div>
   </section>
 
-  <section class="carops-panel mb-3">
-    <header class="carops-heading"><div><div class="carops-kicker">ACCOUNT MOVEMENTS</div><h2>Deposits <small class="text-muted">(<%= @deposits.size %>)</small></h2></div></header>
+  <section id="deposits" style="scroll-margin-top: 85px;" class="carops-panel mb-3">
+    <header class="carops-heading"><div><div class="carops-kicker">ACCOUNT MOVEMENTS</div><h2>Deposits <small class="text-muted">(<%= @section_totals[:deposits] %>)</small></h2></div></header>
+    <%= form_tag bank_path(@bank, anchor: "deposits"), method: :get, class: "row g-2 align-items-end mb-3", data: { turbo: false } do %>
+      <% @section_query.except("deposits_q", "deposits_status", "deposits_per", "deposits_page").each do |name, value| %><%= hidden_field_tag name, value, id: nil %><% end %>
+      <div class="col-12 col-sm-6 col-lg"><%= label_tag :deposits_q, "Search", class: "form-label small mb-1" %><%= search_field_tag :deposits_q, params[:deposits_q], placeholder: "Deposit ID or details", class: "form-control", maxlength: 150 %></div>
+      <div class="col-12 col-sm-6 col-lg"><%= label_tag :deposits_per, "Per page", class: "form-label small mb-1" %><%= select_tag :deposits_per, options_for_select([10, 25, 50, 100], params[:deposits_per].presence || 10), class: "form-select" %></div>
+      <div class="col-12 col-sm-auto d-flex flex-wrap gap-2"><%= submit_tag "Apply", class: "carops-button" %><%= link_to "Reset", bank_path(@bank, @section_query.except("deposits_q", "deposits_status", "deposits_per", "deposits_page").merge(anchor: "deposits")), class: "btn btn-light border" %></div>
+    <% end %>
     <div class="carops-table-wrap">
       <table class="carops-table">
         <thead><tr><th>Deposit</th><th class="text-end">Amount</th><th>Details</th><th>Document</th><th>Date</th></tr></thead>
@@ -113,17 +137,29 @@
               <td class="text-nowrap"><%= deposit.created_at&.strftime("%d %b %Y") %></td>
             </tr>
           <% end %>
-          <% if @deposits.empty? %><tr><td colspan="5"><div class="carops-empty">No deposits recorded for this account.</div></td></tr><% end %>
+          <% if @deposits.empty? %><tr><td colspan="5"><div class="carops-empty">No deposits match this search.</div></td></tr><% end %>
         </tbody>
       </table>
     </div>
+  <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mt-3">
+      <small class="text-muted"><% if @deposits.total_count.positive? %>Showing <%= @deposits.offset_value + 1 %>–<%= @deposits.offset_value + @deposits.size %> of <%= number_with_delimiter(@deposits.total_count) %><% else %>0 results<% end %></small>
+      <div class="mw-100"><%= paginate @deposits, param_name: :deposits_page, params: { anchor: "deposits" } %></div>
+    </div>
   </section>
 
-  <section class="carops-panel mb-3">
+  <section id="swifts" style="scroll-margin-top: 85px;" class="carops-panel mb-3">
     <header class="carops-heading">
-      <div><div class="carops-kicker">INCOMING TRANSFERS</div><h2>SWIFTs <small class="text-muted">(<%= @swifts.size %>)</small></h2><small>Legacy project SWIFTs and car-project SWIFTs are shown together.</small></div>
+      <div><div class="carops-kicker">INCOMING TRANSFERS</div><h2>SWIFTs <small class="text-muted">(<%= @section_totals[:swifts] %>)</small></h2><small>Legacy project SWIFTs and car-project SWIFTs are shown together.</small></div>
       <%= link_to "All SWIFTs", swifts_path, class: "btn btn-sm btn-light border" %>
     </header>
+    <%= form_tag bank_path(@bank, anchor: "swifts"), method: :get, class: "row g-2 align-items-end mb-3", data: { turbo: false } do %>
+      <% @section_query.except("swifts_q", "swifts_status", "swifts_project", "swifts_per", "swifts_page").each do |name, value| %><%= hidden_field_tag name, value, id: nil %><% end %>
+      <div class="col-12 col-sm-6 col-lg"><%= label_tag :swifts_q, "Search", class: "form-label small mb-1" %><%= search_field_tag :swifts_q, params[:swifts_q], placeholder: "SWIFT ID, sender or project", class: "form-control", maxlength: 150 %></div>
+      <div class="col-12 col-sm-6 col-lg"><%= label_tag :swifts_status, "Filter", class: "form-label small mb-1" %><%= select_tag :swifts_status, options_for_select([["Awaiting deposit", "pending"], ["Confirmed", "confirmed"], ["Rejected", "rejected"]], params[:swifts_status]), include_blank: "All", class: "form-select" %></div>
+      <div class="col-12 col-sm-6 col-lg"><%= label_tag :swifts_project, "Project type", class: "form-label small mb-1" %><%= select_tag :swifts_project, options_for_select([["Car project", "cars"], ["Legacy project / CI", "legacy"], ["No project reference", "none"]], params[:swifts_project]), include_blank: "All projects", class: "form-select" %></div>
+      <div class="col-12 col-sm-6 col-lg"><%= label_tag :swifts_per, "Per page", class: "form-label small mb-1" %><%= select_tag :swifts_per, options_for_select([10, 25, 50, 100], params[:swifts_per].presence || 10), class: "form-select" %></div>
+      <div class="col-12 col-sm-auto d-flex flex-wrap gap-2"><%= submit_tag "Apply", class: "carops-button" %><%= link_to "Reset", bank_path(@bank, @section_query.except("swifts_q", "swifts_status", "swifts_project", "swifts_per", "swifts_page").merge(anchor: "swifts")), class: "btn btn-light border" %></div>
+    <% end %>
     <div class="carops-table-wrap">
       <table class="carops-table">
         <thead><tr><th>SWIFT</th><th class="text-end">Amount</th><th class="text-end">Deposited</th><th>Sender</th><th>Project / Car project</th><th>Type / Status</th><th>Documents / Note</th><th class="text-end">Actions</th></tr></thead>
@@ -167,17 +203,27 @@
               </td>
             </tr>
           <% end %>
-          <% if @swifts.empty? %><tr><td colspan="8"><div class="carops-empty">No visible SWIFT transfers for this account.</div></td></tr><% end %>
+          <% if @swifts.empty? %><tr><td colspan="8"><div class="carops-empty">No visible SWIFT transfers match your filters.</div></td></tr><% end %>
         </tbody>
       </table>
+    </div>
+  <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mt-3">
+      <small class="text-muted"><% if @swifts.total_count.positive? %>Showing <%= @swifts.offset_value + 1 %>–<%= @swifts.offset_value + @swifts.size %> of <%= number_with_delimiter(@swifts.total_count) %><% else %>0 results<% end %></small>
+      <div class="mw-100"><%= paginate @swifts, param_name: :swifts_page, params: { anchor: "swifts" } %></div>
     </div>
   </section>
 
   <div class="row g-3">
-    <div class="col-xl-6">
-      <section class="carops-panel h-100">
-        <header class="carops-heading"><div><div class="carops-kicker">OUTGOING PAYMENTS</div><h2>Awaiting payment <small class="text-muted">(<%= @waiting_payment_orders.size %>)</small></h2></div></header>
-        <div class="carops-table-wrap">
+    <div class="col-12">
+      <section id="waiting" style="scroll-margin-top: 85px;" class="carops-panel h-100">
+        <header class="carops-heading"><div><div class="carops-kicker">OUTGOING PAYMENTS</div><h2>Awaiting payment <small class="text-muted">(<%= @section_totals[:waiting] %>)</small></h2></div></header>
+        <%= form_tag bank_path(@bank, anchor: "waiting"), method: :get, class: "row g-2 align-items-end mb-3", data: { turbo: false } do %>
+      <% @section_query.except("waiting_q", "waiting_status", "waiting_per", "waiting_page").each do |name, value| %><%= hidden_field_tag name, value, id: nil %><% end %>
+      <div class="col-12 col-sm-6 col-lg"><%= label_tag :waiting_q, "Search", class: "form-label small mb-1" %><%= search_field_tag :waiting_q, params[:waiting_q], placeholder: "PO ID, visible details or requester", class: "form-control", maxlength: 150 %></div>
+      <div class="col-12 col-sm-6 col-lg"><%= label_tag :waiting_per, "Per page", class: "form-label small mb-1" %><%= select_tag :waiting_per, options_for_select([10, 25, 50, 100], params[:waiting_per].presence || 10), class: "form-select" %></div>
+      <div class="col-12 col-sm-auto d-flex flex-wrap gap-2"><%= submit_tag "Apply", class: "carops-button" %><%= link_to "Reset", bank_path(@bank, @section_query.except("waiting_q", "waiting_status", "waiting_per", "waiting_page").merge(anchor: "waiting")), class: "btn btn-light border" %></div>
+    <% end %>
+    <div class="carops-table-wrap">
           <table class="carops-table">
             <thead><tr><th>Payment order</th><th class="text-end">Amount</th><th>Details</th><th>Requester</th><th>Date</th></tr></thead>
             <tbody>
@@ -198,19 +244,29 @@
                   <% end %>
                 </tr>
               <% end %>
-              <% if @waiting_payment_orders.empty? %><tr><td colspan="5"><div class="carops-empty">No visible payment orders are awaiting payment.</div></td></tr><% end %>
+              <% if @waiting_payment_orders.empty? %><tr><td colspan="5"><div class="carops-empty">No payment orders match this search.</div></td></tr><% end %>
             </tbody>
           </table>
         </div>
-      </section>
+      <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mt-3">
+      <small class="text-muted"><% if @waiting_payment_orders.total_count.positive? %>Showing <%= @waiting_payment_orders.offset_value + 1 %>–<%= @waiting_payment_orders.offset_value + @waiting_payment_orders.size %> of <%= number_with_delimiter(@waiting_payment_orders.total_count) %><% else %>0 results<% end %></small>
+      <div class="mw-100"><%= paginate @waiting_payment_orders, param_name: :waiting_page, params: { anchor: "waiting" } %></div>
+    </div>
+  </section>
     </div>
 
-    <div class="col-xl-6">
-      <section class="carops-panel h-100">
-        <header class="carops-heading"><div><div class="carops-kicker">PAYMENT RECORDS</div><h2>Paid payment orders <small class="text-muted">(<%= @paid_payment_orders.size %>)</small></h2></div></header>
-        <div class="carops-table-wrap">
+    <div class="col-12">
+      <section id="paid" style="scroll-margin-top: 85px;" class="carops-panel h-100">
+        <header class="carops-heading"><div><div class="carops-kicker">PAYMENT RECORDS</div><h2>Paid payment orders <small class="text-muted">(<%= @section_totals[:paid] %>)</small></h2></div></header>
+        <%= form_tag bank_path(@bank, anchor: "paid"), method: :get, class: "row g-2 align-items-end mb-3", data: { turbo: false } do %>
+      <% @section_query.except("paid_q", "paid_status", "paid_per", "paid_page").each do |name, value| %><%= hidden_field_tag name, value, id: nil %><% end %>
+      <div class="col-12 col-sm-6 col-lg"><%= label_tag :paid_q, "Search", class: "form-label small mb-1" %><%= search_field_tag :paid_q, params[:paid_q], placeholder: "PO ID, visible details or requester", class: "form-control", maxlength: 150 %></div>
+      <div class="col-12 col-sm-6 col-lg"><%= label_tag :paid_per, "Per page", class: "form-label small mb-1" %><%= select_tag :paid_per, options_for_select([10, 25, 50, 100], params[:paid_per].presence || 10), class: "form-select" %></div>
+      <div class="col-12 col-sm-auto d-flex flex-wrap gap-2"><%= submit_tag "Apply", class: "carops-button" %><%= link_to "Reset", bank_path(@bank, @section_query.except("paid_q", "paid_status", "paid_per", "paid_page").merge(anchor: "paid")), class: "btn btn-light border" %></div>
+    <% end %>
+    <div class="carops-table-wrap">
           <table class="carops-table">
-            <thead><tr><th>Payment order</th><th class="text-end">Amount</th><th class="text-end">Exchange amount</th><th>Receipt / Details</th><th>Date</th></tr></thead>
+            <thead><tr><th>Payment order</th><th class="text-end">Amount</th><th class="text-end">Exchange amount</th><th>Receipt / Details</th><th>Paid / issued</th></tr></thead>
             <tbody>
               <% @paid_payment_orders.each do |payment_order| %>
                 <% confidential = payment_order.mahramane? && payment_order.user_id != current_user.id && !@access_to_secret %>
@@ -228,15 +284,19 @@
                       <% if payment_order.receipt.attached? %><%= link_to url_for(payment_order.receipt), target: "_blank", rel: "noopener" do %><i class="fa-solid fa-paperclip me-1"></i> Receipt<% end %><% end %>
                       <% if payment_order.details.present? %><details class="mt-1"><summary class="small text-muted">Details</summary><div class="small text-break mt-1"><%= payment_order.details %></div></details><% end %>
                     </td>
-                    <td class="text-nowrap"><%= payment_order.paid_at&.strftime("%d %b %Y") || payment_order.created_at&.strftime("%d %b %Y") %></td>
+                    <td class="text-nowrap"><% if payment_order.paid_at %><%= payment_order.paid_at.strftime("%d %b %Y") %><% else %><span class="text-muted">Paid date unknown</span><div class="small">Issued <%= payment_order.created_at&.strftime("%d %b %Y") %></div><% end %></td>
                   <% end %>
                 </tr>
               <% end %>
-              <% if @paid_payment_orders.empty? %><tr><td colspan="5"><div class="carops-empty">No visible paid payment orders with receipts.</div></td></tr><% end %>
+              <% if @paid_payment_orders.empty? %><tr><td colspan="5"><div class="carops-empty">No paid payment orders match this search.</div></td></tr><% end %>
             </tbody>
           </table>
         </div>
-      </section>
+      <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mt-3">
+      <small class="text-muted"><% if @paid_payment_orders.total_count.positive? %>Showing <%= @paid_payment_orders.offset_value + 1 %>–<%= @paid_payment_orders.offset_value + @paid_payment_orders.size %> of <%= number_with_delimiter(@paid_payment_orders.total_count) %><% else %>0 results<% end %></small>
+      <div class="mw-100"><%= paginate @paid_payment_orders, param_name: :paid_page, params: { anchor: "paid" } %></div>
+    </div>
+  </section>
     </div>
   </div>
 </div>

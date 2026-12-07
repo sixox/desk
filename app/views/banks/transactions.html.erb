@@ -19,15 +19,20 @@
   </header>
 
   <section class="carops-panel">
-    <header class="carops-heading"><div><div class="carops-kicker">TRANSACTION HISTORY</div><h2>Account ledger</h2><small>Latest transactions are displayed first.</small></div></header>
+    <header class="carops-heading"><div><div class="carops-kicker">TRANSACTION HISTORY</div><h2>Account ledger</h2><small>Filter and search recorded movements.</small></div></header>
 
-    <%= form_tag transactions_bank_path(@bank), method: :get, class: "carops-filters" do %>
-      <div><%= label_tag :start_date, "From", class: "form-label small mb-1" %><%= date_field_tag :start_date, params[:start_date], class: "form-control" %></div>
-      <div><%= label_tag :end_date, "To", class: "form-label small mb-1" %><%= date_field_tag :end_date, params[:end_date], class: "form-control" %></div>
-      <%= submit_tag "Apply filter", class: "carops-button align-self-end" %>
-      <%= link_to "Reset", transactions_bank_path(@bank), class: "btn btn-sm btn-light border align-self-end" %>
+    <%= form_tag transactions_bank_path(@bank), method: :get, class: "row g-2 align-items-end mb-3", data: { turbo: false } do %>
+      <div class="col-12 col-sm-6 col-lg-4 col-xl-3"><%= label_tag :q, "Search", class: "form-label small mb-1" %><%= search_field_tag :q, params[:q], placeholder: "ID, bank, type or SWIFT project", class: "form-control", maxlength: 150 %></div>
+      <div class="col-12 col-sm-6 col-lg-4 col-xl-3"><%= label_tag :type, "Record type", class: "form-label small mb-1" %><%= select_tag :type, options_for_select(@ledger_types.map { |key, label| [label, key] }, params[:type]), include_blank: "All types", class: "form-select" %></div>
+      <div class="col-12 col-sm-6 col-lg-4 col-xl-3"><%= label_tag :direction, "Direction", class: "form-label small mb-1" %><%= select_tag :direction, options_for_select([["Deposit", "deposit"], ["Withdrawal", "withdrawal"]], params[:direction]), include_blank: "All movements", class: "form-select" %></div>
+      <div class="col-12 col-sm-6 col-lg-4 col-xl-3"><%= label_tag :start_date, "From", class: "form-label small mb-1" %><%= date_field_tag :start_date, params[:start_date], class: "form-control" %></div>
+      <div class="col-12 col-sm-6 col-lg-4 col-xl-3"><%= label_tag :end_date, "To", class: "form-label small mb-1" %><%= date_field_tag :end_date, params[:end_date], class: "form-control" %></div>
+      <div class="col-12 col-sm-6 col-lg-4 col-xl-3"><%= label_tag :sort, "Order", class: "form-label small mb-1" %><%= select_tag :sort, options_for_select([["Newest first", "newest"], ["Oldest first", "oldest"]], params[:sort]), class: "form-select" %></div>
+      <div class="col-12 col-sm-6 col-lg-4 col-xl-3"><%= label_tag :per, "Per page", class: "form-label small mb-1" %><%= select_tag :per, options_for_select([10, 25, 50, 100], params[:per].presence || 25), class: "form-select" %></div>
+      <div class="col-12 col-sm-auto d-flex flex-wrap gap-2"><%= submit_tag "Apply", class: "carops-button" %><%= link_to "Reset", transactions_bank_path(@bank), class: "btn btn-light border" %></div>
     <% end %>
-
+    <% if @filter_errors.any? %><div class="alert alert-warning" role="alert"><%= @filter_errors.join(" ") %></div><% end %>
+    <div class="small text-muted mb-3">Dates use the existing ledger clock (UTC+03:30). <%= number_with_delimiter(@transactions.total_count) %> matching transactions.</div>
     <div class="carops-table-wrap">
       <table class="carops-table">
         <thead><tr><th>Transaction</th><th>Related record</th><th class="text-end">Deposit</th><th class="text-end">Withdrawal</th><th class="text-end">Balance before</th><th class="text-end">Balance after</th><th>Date / time</th></tr></thead>
@@ -37,7 +42,15 @@
             <% transaction_label = { "PaymentOrder" => "Payment order", "Swift" => "SWIFT", "Transfer" => "Transfer", "Deposit" => "Deposit" }.fetch(transaction_type, transaction_type.presence || "Transaction") %>
             <tr>
               <td class="text-nowrap"><strong>#<%= transaction.id %></strong></td>
-              <td><% if transaction_type == "PaymentOrder" %><%= link_to "PO ##{transaction.transactionable_id}", payment_order_path(transaction.transactionable_id) %><% else %><span class="fw-semibold"><%= transaction_label %></span> <span class="text-muted">#<%= transaction.transactionable_id %></span><% end %></td>
+              <td><% if transaction_type == "PaymentOrder" %><%= link_to "PO ##{transaction.transactionable_id}", payment_order_path(transaction.transactionable_id) %><% else %><span class="fw-semibold"><%= transaction_label %></span> <span class="text-muted">#<%= transaction.transactionable_id %></span><% end %>
+                <% if transaction_type == "Swift" && (swift = @ledger_swifts[transaction.transactionable_id]) %>
+                  <div class="small mt-1">
+                    <% if swift.car_project %><%= link_to "Car · #{swift.car_project.external_key}", car_path(swift.car_project, anchor: "project-swifts") %>
+                    <% elsif (project = swift.ci&.project || swift.project) %><%= link_to project.number, project_path(project) %>
+                    <% else %><span class="text-muted">No project linked</span><% end %>
+                  </div>
+                <% end %>
+              </td>
               <td class="text-end text-nowrap"><% if transaction.deposit_amount.present? %><strong class="text-success"><%= number_with_delimiter(transaction.deposit_amount, delimiter: ",") %></strong> <small><%= @bank.currency.to_s.upcase %></small><% else %>—<% end %></td>
               <td class="text-end text-nowrap"><% if transaction.withdrawal_amount.present? %><strong class="text-danger"><%= number_with_delimiter(transaction.withdrawal_amount, delimiter: ",") %></strong> <small><%= @bank.currency.to_s.upcase %></small><% else %>—<% end %></td>
               <td class="text-end text-nowrap"><%= number_with_delimiter(transaction.balance_before_transaction, delimiter: ",") %></td>
@@ -45,10 +58,13 @@
               <td class="text-nowrap"><%= (transaction.created_at + 3.5.hours).strftime("%Y-%m-%d %H:%M:%S") %></td>
             </tr>
           <% end %>
-          <% if @transactions.empty? %><tr><td colspan="7"><div class="carops-empty">No transactions match this date range.</div></td></tr><% end %>
+          <% if @transactions.empty? %><tr><td colspan="7"><div class="carops-empty">No transactions match your filters.</div></td></tr><% end %>
         </tbody>
       </table>
     </div>
-    <div class="d-flex justify-content-center mt-3"><%= paginate @transactions, remote: true %></div>
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mt-3">
+      <small class="text-muted"><% if @transactions.total_count.positive? %>Showing <%= @transactions.offset_value + 1 %>–<%= @transactions.offset_value + @transactions.size %> of <%= number_with_delimiter(@transactions.total_count) %><% else %>0 results<% end %></small>
+      <div class="mw-100"><%= paginate @transactions %></div>
+    </div>
   </section>
 </div>
