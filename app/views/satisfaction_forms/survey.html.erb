@@ -1,0 +1,24 @@
+<div class="carops satisfaction-workspace pb-4" data-turbo="false" data-turbo-temporary style="font-size:15px;line-height:1.6">
+  <header class="carops-heading carops-page-header">
+    <div><div class="carops-kicker">EMPLOYEE FEEDBACK / VERSION 2</div><h1>Organizational Pulse</h1><p><%= @period.label %> · <%= @response ? "Submitted — read only" : "Open for responses" %></p></div>
+    <%= render "navigation" %>
+  </header>
+  <section class="carops-panel mb-3" dir="rtl" lang="fa">
+    <h2 class="h4 mb-3">فرم نبض سازمان</h2>
+    <p>به هر عبارت بر اساس تجربه‌ی <%= @period.half == 1 ? "نیمه اول" : "نیمه دوم" %> سال <%= @period.year %> نمره بده. اگر نمی‌خواهی پاسخ بدهی، گزینه ترجیح می‌دهم پاسخ ندهم را انتخاب کن یا سؤال را خالی بگذار.</p>
+    <p class="border rounded-3 p-3 mb-0" style="background:#f8fafc">پاسخ‌ها محرمانه هستند، اما کاملاً ناشناس نیستند. فقط مدیر منابع انسانی و مدیر سیستم می‌توانند پاسخ‌ها را همراه با نام پاسخ‌دهنده ببینند. سایر مدیران نتایج آماری بدون نام را می‌بینند. متن پاسخ‌های باز فقط برای مدیر منابع انسانی و مدیر سیستم قابل مشاهده است.</p>
+  </section>
+  <% if @response %>
+    <% @period.questions.group_by { |q| q.fetch("category") }.each do |category, questions| %>
+      <section class="carops-panel mb-3" dir="rtl" lang="fa">
+        <header class="carops-heading"><h2><%= category %></h2></header>
+        <% questions.each do |question| %>
+          <% value = @answers[question.fetch("code")] %>
+          <div class="border-bottom py-3"><p class="mb-2"><%= question.fetch("question") %></p><div class="fw-semibold text-primary" style="white-space:pre-wrap;overflow-wrap:anywhere"><%= question.fetch("kind") == "text" ? (value.presence || "بدون پاسخ") : satisfaction_pulse_label(value) %></div></div>
+        <% end %>
+      </section>
+    <% end %>
+  <% else %>
+    <%= render "form" %>
+  <% end %>
+</div>

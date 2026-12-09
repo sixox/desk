@@ -1,0 +1,25 @@
+<div class="carops satisfaction-workspace pb-4" data-turbo="false" data-turbo-temporary style="font-size:15px;line-height:1.6">
+  <header class="carops-heading carops-page-header"><div><div class="carops-kicker">RESTRICTED / HR & ADMIN</div><h1>Individual Responses</h1><p>Confidential employee-level survey answers.</p></div><%= link_to "Aggregate results", result_satisfaction_forms_path(@selected_period ? {period_id: @selected_period.id} : @selected_archive ? {archive_key: satisfaction_archive_key(*@selected_archive)} : {}), class: "btn btn-outline-primary" %><%= render "navigation" %></header>
+  <%= render "period_picker", target_path: ->(**options) { individual_satisfaction_forms_path(options) } %>
+  <% if @selected_period %>
+    <section class="carops-panel"><header class="carops-heading"><h2><%= @selected_period.label %></h2></header>
+      <% @individual_rows.each do |item| %>
+        <details class="border rounded-3 p-3 mb-3"><summary class="fw-semibold"><%= item.respondent_name.presence || "User ##{item.user_id || 'deleted'}" %> <span class="small text-muted ms-2"><%= item.created_at.strftime("%d %b %Y") %></span></summary>
+          <div dir="rtl" lang="fa" class="mt-3"><% @selected_period.questions.each do |q| %>
+            <% value = item.answers[q["code"]] %><div class="border-bottom py-2"><p class="mb-1"><%= q["question"] %></p><strong style="white-space:pre-wrap;overflow-wrap:anywhere"><%= q["kind"] == "text" ? (value.presence || "بدون پاسخ") : satisfaction_pulse_label(value) %></strong></div>
+          <% end %></div>
+        </details>
+      <% end %>
+      <% if @individual_rows.empty? %><div class="carops-empty">No submissions yet.</div><% end %>
+      <div class="mt-3"><%= paginate @individual_rows %></div>
+    </section>
+  <% elsif @selected_archive %>
+    <section class="carops-panel"><header class="carops-heading"><h2><%= satisfaction_archive_label(*@selected_archive) %> · Archive</h2></header>
+      <div class="carops-table-wrap"><table class="carops-table"><thead><tr><th>Respondent</th><th>Category</th><th>Question</th><th>Answer</th></tr></thead><tbody>
+        <% @individual_rows.each do |row| %><tr><td><%= row.respondent_name.presence || "User ##{row.user_id}" %></td><td dir="rtl"><%= row.category %></td><td dir="rtl" style="min-width:230px"><%= row.question %></td><td dir="rtl"><%= satisfaction_legacy_label(row.answer) %></td></tr><% end %>
+      </tbody></table></div>
+      <% if @individual_rows.empty? %><div class="carops-empty">No historical answers.</div><% end %>
+      <div class="mt-3"><%= paginate @individual_rows %></div>
+    </section>
+  <% end %>
+</div>

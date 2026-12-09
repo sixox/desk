@@ -1,0 +1,14 @@
+<section class="carops-panel mb-3">
+  <header class="carops-heading"><div><div class="carops-kicker">SELECT PERIOD</div><h2>Survey history</h2></div></header>
+  <div class="d-flex flex-wrap gap-2 mb-2">
+    <% @periods.each do |period| %>
+      <%= link_to "#{period.label} · V2", target_path.call(period_id: period.id), class: "btn btn-sm #{@selected_period&.id == period.id ? 'btn-primary' : 'btn-outline-primary'}" %>
+    <% end %>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <% @archive_periods.each do |year, half| %>
+      <%= link_to "#{satisfaction_archive_label(year, half)} · Archive", target_path.call(archive_key: satisfaction_archive_key(year, half)), class: "btn btn-sm #{@selected_archive == [year, half] ? 'btn-secondary' : 'btn-outline-secondary'}" %>
+    <% end %>
+  </div>
+  <% if @periods.empty? && @archive_periods.empty? %><div class="carops-empty">No survey periods yet.</div><% end %>
+</section>

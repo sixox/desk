@@ -302,7 +302,10 @@ style="<%= 'display: block;' if hr_active %>">
 <li><%= link_to "Experiences", experiences_path, data: { action: "click->cooladmin-sidebar#closeOnMobile" } %></li>
 <li><%= link_to "KPIs", kpi_lists_path, data: { action: "click->cooladmin-sidebar#closeOnMobile" } %></li>
 <li><%= link_to "Assessment Survey", assessments_path, data: { action: "click->cooladmin-sidebar#closeOnMobile" } %></li>
-<li><%= link_to "Satisfaction Survey", satisfaction_forms_path, data: { action: "click->cooladmin-sidebar#closeOnMobile" } %></li>
+<li><%= link_to "Satisfaction Survey", satisfaction_forms_path, data: { turbo: false, action: "click->cooladmin-sidebar#closeOnMobile" } %></li>
+<% if current_user.hr? && current_user.is_manager == true %>
+  <li><%= link_to "Manage Survey Periods", manage_satisfaction_forms_path, data: { turbo: false, action: "click->cooladmin-sidebar#closeOnMobile" } %></li>
+<% end %>
 
 <% if [1, 8, 17, 18, 19, 20].include?(current_user.id) %>
 <li><%= link_to "Stakeholder Survey", stakeholder_survey_forms_path, data: { action: "click->cooladmin-sidebar#closeOnMobile" } %></li>

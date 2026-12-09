@@ -1,0 +1,9 @@
+<div class="d-flex flex-wrap gap-2 align-items-center" data-turbo="false">
+  <%= link_to "My surveys", satisfaction_forms_path, class: "btn btn-sm btn-outline-secondary" %>
+  <% if current_user.is_manager == true || current_user.admin? %>
+    <%= link_to "Results", result_satisfaction_forms_path, class: "btn btn-sm btn-outline-primary" %>
+  <% end %>
+  <% if satisfaction_hr_manager? %>
+    <%= link_to "Manage periods", manage_satisfaction_forms_path, class: "btn btn-sm btn-outline-primary" %>
+  <% end %>
+</div>

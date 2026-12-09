@@ -1,72 +1,44 @@
-<div class="col-lg-10 mx-auto mt-5">
-
-  <% if current_user.is_manager && (current_user.hr? || current_user.ceo? || current_user.cob? || current_user.admin? || current_user.procurement?) %>
-    <%= link_to 'Result', result_satisfaction_forms_path, class: 'btn btn-secondary mt-3 mb-5' %>
-  <% end %>
-
-  <% if @grouped_forms.present? %>
-    <div class="accordion mb-5" id="satisfactionAccordion">
-      <% @grouped_forms.sort.reverse.each_with_index do |((year, period), forms), index| %>
-        <% next if forms.all? { |f| f.answer.nil? } %>
-
-        <div class="accordion-item">
-          <h2 class="accordion-header" id="heading<%= index %>">
-            <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapse<%= index %>">
-              <%= year %> | <%= period == 1 ? "First Half" : "Second Half" %>
-            </button>
-          </h2>
-          <div id="collapse<%= index %>" class="accordion-collapse collapse" data-bs-parent="#satisfactionAccordion">
-            <div class="accordion-body">
-              <div class="table-responsive">
-                <table class="table table-bordered align-middle table-sm table-striped table-hover">
-                  <thead class="table-dark">
-                    <tr>
-                      <th class="text-center">کاملا مخالفم</th>
-                      <th class="text-center">مخالفم</th>
-                      <th class="text-center">تا حدودی مخالفم</th>
-                      <th class="text-center">تا حدودی موافقم</th>
-                      <th class="text-center">موافقم</th>
-                      <th class="text-center">کاملا موافقم</th>
-                      <th class="text-end">Question</th>
-                      <th class="text-center">Category</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <% current_category = nil %>
-                    <% color_toggle = true %>
-                    <% forms.each do |sf| %>
-                      <tr>
-                        <% (6).downto(1) do |val| %>
-                          <td class="text-center">
-                            <% if sf.answer == val %>
-                              <i class="bi bi-check-circle-fill text-success"></i>
-                            <% end %>
-                          </td>
-                        <% end %>
-                        <td class="text-end"><%= sf.satisfaction.question %></td>
-
-                        <% if current_category != sf.satisfaction.category %>
-                          <td class="text-center align-right <%= color_toggle ? 'table-warning' : 'table-secondary' %>" rowspan="<%= forms.count { |f| f.satisfaction.category == sf.satisfaction.category } %>">
-                            <%= sf.satisfaction.category %>
-                          </td>
-                          <% current_category = sf.satisfaction.category %>
-                          <% color_toggle = !color_toggle %>
-                        <% end %>
-                      </tr>
-                    <% end %>
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
+<div class="carops satisfaction-workspace pb-4" data-turbo="false" data-turbo-temporary style="font-size:15px;line-height:1.6">
+  <header class="carops-heading carops-page-header">
+    <div><div class="carops-kicker">HUMAN RESOURCES / EMPLOYEE FEEDBACK</div><h1>Satisfaction Survey</h1><p>Your active survey and previous submissions.</p></div>
+    <%= render "navigation" %>
+  </header>
+  <section class="carops-panel mb-3">
+    <header class="carops-heading"><div><div class="carops-kicker">CURRENT PERIOD</div><h2>Organizational Pulse</h2></div></header>
+    <% if @active_period %>
+      <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+        <div><h4 class="mb-1"><%= @active_period.label %></h4><p class="text-muted mb-0"><%= @active_response ? "Your response has been submitted." : "The survey is open for your response. All questions are optional." %></p></div>
+        <%= link_to (@active_response ? "View my response" : "Fill survey"), survey_satisfaction_forms_path(period_id: @active_period.id), class: "btn btn-primary" %>
+      </div>
+    <% else %>
+      <div class="carops-empty"><i class="fa-solid fa-calendar-check me-2"></i> No survey is currently open.</div>
+    <% end %>
+  </section>
+  <section class="carops-panel mb-3">
+    <header class="carops-heading"><div><div class="carops-kicker">VERSION 2</div><h2>My submitted surveys</h2></div></header>
+    <% if @own_responses.any? %>
+      <div class="carops-table-wrap"><table class="carops-table"><thead><tr><th>Period</th><th>Submitted</th><th>Status</th><th></th></tr></thead><tbody>
+        <% @own_responses.each do |item| %>
+          <tr><td><strong><%= item.satisfaction_survey_period.label %></strong></td><td><%= item.created_at.strftime("%d %b %Y") %></td><td><%= item.satisfaction_survey_period.active? ? "Open" : "Closed" %></td><td><%= link_to "View my response", survey_satisfaction_forms_path(period_id: item.satisfaction_survey_period_id), class: "btn btn-sm btn-outline-primary" %></td></tr>
+        <% end %>
+      </tbody></table></div>
+    <% else %><div class="carops-empty">No new survey submissions yet.</div><% end %>
+  </section>
+  <section class="carops-panel">
+    <header class="carops-heading"><div><div class="carops-kicker">VERSION 1 / READ ONLY</div><h2>My archived surveys</h2><p>Original six-point answers are preserved.</p></div></header>
+    <% @archive_groups.sort_by { |(year, half), _| [year || -1, half || -1] }.reverse.each do |(year, half), rows| %>
+      <details class="border rounded-3 p-3 mb-2">
+        <summary class="fw-semibold"><%= satisfaction_archive_label(year, half) %> <span class="small text-muted ms-2"><%= rows.count { |row| row.answer.present? } %> / <%= rows.size %> answered</span></summary>
+        <div dir="rtl" lang="fa" class="mt-3">
+          <% rows.group_by(&:category).each do |category, items| %>
+            <h5 class="mt-3 mb-2"><%= category %></h5>
+            <% items.each do |item| %>
+              <div class="border-bottom py-2"><p class="mb-1"><%= item.question %></p><strong class="text-primary"><%= satisfaction_legacy_label(item.answer) %></strong></div>
+            <% end %>
+          <% end %>
         </div>
-      <% end %>
-    </div>
-  <% end %>
-
-  <% if @new_forms.present? %>
-    <%= render 'satisfaction_forms/form', new_forms: @new_forms %>
-  <% end %>
-
-  <%= link_to 'Back to Dashboard', root_path, class: 'btn btn-secondary mt-5 mb-5', data: { turbo: false } %>
+      </details>
+    <% end %>
+    <% if @archive_groups.empty? %><div class="carops-empty">No archived surveys.</div><% end %>
+  </section>
 </div>

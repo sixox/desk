@@ -211,8 +211,14 @@ Rails.application.routes.draw do
 
   resources :satisfaction_forms, only: [:index] do
     collection do
-      patch :update_all  # For updating all forms at once
+      patch :update_all  # Historical endpoint is now read-only
       get :result
+      get :survey
+      post :submit
+      get :individual
+      get :manage
+      post :create_period
+      patch :close_period
     end
   end
 

@@ -1,0 +1,23 @@
+<div class="carops satisfaction-workspace pb-4" data-turbo="false" data-turbo-temporary style="font-size:15px;line-height:1.6">
+  <header class="carops-heading carops-page-header"><div><div class="carops-kicker">HR / SURVEY ADMINISTRATION</div><h1>Manage Survey Periods</h1><p>Open a new questionnaire for all users, then close it when the collection period ends.</p></div><%= render "navigation" %></header>
+  <section class="carops-panel mb-3">
+    <header class="carops-heading"><div><div class="carops-kicker">CURRENT PERIOD</div><h2><%= @active_period ? @active_period.label : "No active period" %></h2></div></header>
+    <% if @active_period %>
+      <p><%= @active_period.responses.count %> responses submitted. Closing prevents further submissions; it does not delete anything.</p>
+      <%= button_to "Close period", close_period_satisfaction_forms_path(period_id: @active_period.id), method: :patch, form: { data: { turbo: false } }, class: "btn btn-outline-danger", data: { turbo_confirm: "Close this survey period?" } %>
+    <% else %>
+      <%= form_with url: create_period_satisfaction_forms_path, method: :post, local: true, data: { turbo: false }, class: "row g-3 align-items-end" do |form| %>
+        <div class="col-sm-5"><%= label_tag :year, "Persian year", class: "form-label" %><%= number_field_tag :year, nil, required: true, min: 1300, max: 1600, placeholder: "1405", class: "form-control", style: "font-size:16px" %></div>
+        <div class="col-sm-5"><%= label_tag :half, "Period", class: "form-label" %><%= select_tag :half, options_for_select([["First Half", 1], ["Second Half", 2]]), class: "form-select", style: "font-size:16px" %></div>
+        <div class="col-sm-2"><%= form.submit "Activate", class: "btn btn-primary w-100" %></div>
+      <% end %>
+      <p class="small text-muted mt-3 mb-0">Activating makes the new 22-question version available to every signed-in user. A year and half can be opened once in version 2.</p>
+    <% end %>
+  </section>
+  <section class="carops-panel"><header class="carops-heading"><h2>New survey periods</h2></header>
+    <div class="carops-table-wrap"><table class="carops-table"><thead><tr><th>Period</th><th>Status</th><th>Opened</th><th>Closed</th><th>Responses</th><th></th></tr></thead><tbody>
+      <% @periods.each do |period| %><tr><td><strong><%= period.label %></strong></td><td><span class="<%= period.active? ? 'text-success' : 'text-muted' %>"><%= period.active? ? "Open" : "Closed" %></span></td><td><%= period.created_at.strftime("%d %b %Y") %></td><td><%= period.closed_at&.strftime("%d %b %Y") || "—" %></td><td><%= period.responses.count %></td><td><%= link_to "Results", result_satisfaction_forms_path(period_id: period.id), class: "btn btn-sm btn-outline-primary" %></td></tr><% end %>
+    </tbody></table></div>
+    <% if @periods.empty? %><div class="carops-empty">No new periods opened yet.</div><% end %>
+  </section>
+</div>

@@ -1,87 +1,45 @@
-<div class="col-lg-10 mx-auto mt-5">
-
-<% if current_user.is_manager && (current_user.hr? || current_user.ceo? || current_user.cob? || current_user.admin? || current_user.procurement?) %>
-  <div class="accordion mt-5" id="satisfactionResultsAccordion">
-    <% @grouped_satisfactions.each_with_index do |((year, period), satisfactions), index| %>
-      <div class="accordion-item">
-        <h2 class="accordion-header" id="heading-<%= index %>">
-          <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapse-<%= index %>" aria-expanded="false" aria-controls="collapse-<%= index %>">
-            <%= year %> | <%= period == 1 ? "First Half" : "Second Half" %>
-          </button>
-        </h2>
-        <div id="collapse-<%= index %>" class="accordion-collapse collapse" aria-labelledby="heading-<%= index %>" data-bs-parent="#satisfactionResultsAccordion">
-          <div class="accordion-body">
-
-            <p>
-              Users who filled the form:
-              <% (@users_per_group[[year, period]] || []).each do |user| %>
-                <small class="text-primary">
-                  <%= user.name.titleize %> <span class="text-muted"> | </span>
-                </small>
+<div class="carops satisfaction-workspace pb-4" data-turbo="false" data-turbo-temporary style="font-size:15px;line-height:1.6">
+  <header class="carops-heading carops-page-header"><div><div class="carops-kicker">HUMAN RESOURCES / AGGREGATE RESULTS</div><h1>Satisfaction Results</h1><p>Counts and distributions without respondent identities.</p></div><%= render "navigation" %></header>
+  <%= render "period_picker", target_path: ->(**options) { result_satisfaction_forms_path(options) } %>
+  <% if @selected_period || @selected_archive %>
+    <section class="carops-panel mb-3">
+      <header class="carops-heading"><div><div class="carops-kicker"><%= @selected_period ? "VERSION 2" : "ARCHIVE / VERSION 1" %></div><h2><%= @selected_period ? @selected_period.label : satisfaction_archive_label(*@selected_archive) %></h2><p><%= @respondent_count %> <%= @selected_period ? "submitted responses" : "users with at least one historical answer" %></p></div>
+      <% if satisfaction_named_access? %>
+        <%= link_to "Individual responses", individual_satisfaction_forms_path(@selected_period ? { period_id: @selected_period.id } : { archive_key: satisfaction_archive_key(*@selected_archive) }), class: "btn btn-outline-primary" %>
+      <% end %></header>
+      <p class="small text-muted mb-0"><%= @selected_period ? "Percentages use rated answers only. Declined and blank answers are shown separately. Written response text is restricted to HR managers and admins." : "Original six-point scale and counts. No conversion to the new scale." %></p>
+    </section>
+    <% if @selected_period %>
+      <% @result_rows.group_by { |row| row[:question]["category"] }.each do |category, rows| %>
+        <section class="carops-panel mb-3" dir="rtl" lang="fa"><header class="carops-heading"><h2><%= category %></h2></header>
+          <% rows.each do |row| %>
+            <div class="border rounded-3 p-3 mb-3" style="overflow-wrap:anywhere">
+              <h3 class="h6 mb-3"><%= row[:question]["question"] %></h3>
+              <% if row.key?(:written_count) %><p class="mb-0"><strong><%= row[:written_count] %></strong> پاسخ متنی ثبت شده</p>
+              <% else %>
+                <% rated = row[:counts].values.sum %>
+                <% row[:counts].each do |rating, count| %>
+                  <% percent = rated.zero? ? 0 : (count * 100.0 / rated).round(1) %>
+                  <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                    <span style="min-width:145px"><%= rating %> — <%= satisfaction_pulse_label(rating) %></span>
+                    <div class="progress flex-grow-1" style="height:9px;min-width:50px" role="img" aria-label="<%= percent %>%"><div class="progress-bar" style="width:<%= percent %>%"></div></div>
+                    <span class="text-nowrap small" dir="ltr"><%= count %> · <%= percent %>%</span>
+                  </div>
+                <% end %>
+                <div class="small text-muted border-top pt-2 mt-2">پاسخ معتبر: <%= rated %> · ترجیح می‌دهم پاسخ ندهم: <%= row[:declined] %> · بدون پاسخ: <%= row[:blank] %></div>
               <% end %>
-            </p>
-
-            <div class="table-responsive">
-              <table class="table table-bordered align-middle table-sm table-striped table-hover">
-                <thead class="table-dark">
-                  <tr>
-                    <th class="text-center">کاملا مخالفم</th>
-                    <th class="text-center">مخالفم</th>
-                    <th class="text-center">تا حدودی مخالفم</th>
-                    <th class="text-center">تا حدودی موافقم</th>
-                    <th class="text-center">موافقم</th>
-                    <th class="text-center">کاملا موافقم</th>
-                    <th class="text-end">Question</th>
-                    <th class="text-center">Category</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <% current_category = nil %>
-                  <% color_toggle = true %>
-
-                  <% satisfactions.each do |satisfaction| %>
-                    <tr>
-                      <% (1..6).to_a.reverse.each do |answer_value| %>
-                        <td class="text-center">
-                          <% users_with_answer = satisfaction.satisfaction_forms.select { |sf| sf.answer == answer_value } %>
-                          <% user_count = users_with_answer.count %>
-
-                          <% if user_count > 0 %>
-                            <% if current_user.admin? || current_user.id == 8 %>
-                              <span title="<%= users_with_answer.map { |sf| sf.user.first_name.titleize }.join(', ') %>">
-                                <%= user_count %>
-                              </span>
-                            <% else %>
-                              <%= user_count %>
-                            <% end %>
-                          <% else %>
-                            0
-                          <% end %>
-                        </td>
-                      <% end %>
-
-                      <td class="text-end"><%= satisfaction.question %></td>
-
-                      <% if current_category != satisfaction.category %>
-                        <td class="text-center <%= color_toggle ? 'table-warning' : 'table-secondary' %>" 
-                            rowspan="<%= satisfactions.count { |s| s.category == satisfaction.category } %>">
-                          <%= satisfaction.category %>
-                        </td>
-                        <% current_category = satisfaction.category %>
-                        <% color_toggle = !color_toggle %>
-                      <% end %>
-                    </tr>
-                  <% end %>
-                </tbody>
-              </table>
             </div>
-
-          </div>
-        </div>
-      </div>
+          <% end %>
+        </section>
+      <% end %>
+    <% else %>
+      <% @archive_rows.group_by { |row| row[:category] }.each do |category, rows| %>
+        <section class="carops-panel mb-3" dir="rtl" lang="fa"><header class="carops-heading"><h2><%= category %></h2></header>
+          <div class="carops-table-wrap"><table class="carops-table"><thead><tr><th>عبارت</th><% SatisfactionFormsHelper::LEGACY_LABELS.each_value do |label| %><th class="text-center"><%= label %></th><% end %><th>بدون پاسخ</th><th>Other</th></tr></thead><tbody>
+            <% rows.each do |row| %><tr><td style="min-width:230px"><%= row[:question] %></td><% SatisfactionFormsHelper::LEGACY_LABELS.each_key do |rating| %><td class="text-center"><%= row[:counts].fetch(rating, 0) %></td><% end %><td><%= row[:counts].fetch(nil, 0) %></td><td><%= row[:counts].except(*SatisfactionFormsHelper::LEGACY_LABELS.keys, nil).values.sum %></td></tr><% end %>
+          </tbody></table></div>
+        </section>
+      <% end %>
     <% end %>
-  </div>
-
-  <%= link_to 'Back to Dashboard', root_path, class: 'btn btn-secondary mt-4' %>
-<% end %>
+  <% end %>
 </div>
