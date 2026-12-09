@@ -1,5 +1,5 @@
 <% sales = user_signed_in? && current_user.sales? %>
-<div class="container-fluid py-3">
+<div class="container-fluid py-3 pi-index">
   <header class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
     <div>
       <small class="text-body-secondary text-uppercase">Sales / Commercial</small>
@@ -28,7 +28,7 @@
         <% end %>
       </div>
       <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0" style="font-size:13px;--bs-table-bg:transparent;">
+        <table class="table table-hover align-middle mb-0" style="font-size:14px;--bs-table-bg:transparent;">
           <thead class="small text-body-secondary">
             <tr><th class="ps-3">PI / Project</th><th>Customer / Product</th><th>Packing / Quantity</th><th class="text-end">Unit price / Total</th><th>Destination</th><th>Issue date</th><th>File</th><th class="text-end pe-3">Actions</th></tr>
           </thead>
@@ -46,7 +46,7 @@
                 </td>
                 <td><span class="fw-semibold"><%= pi.customer&.nickname || '—' %></span><div class="small text-body-secondary"><%= pi.product %></div></td>
                 <td><%= pi.packing_type %><div class="small text-body-secondary"><%= number_with_delimiter(pi.quantity) %> MT</div></td>
-                <td class="text-end text-nowrap"><span class="small text-body-secondary"><%= number_with_delimiter(pi.unit_price) %> <%= pi.currency %> / MT</span><div class="fw-semibold"><%= number_with_delimiter(pi.total_price) %> <%= pi.currency %></div></td>
+                <td class="text-end text-nowrap"><span class="small text-body-secondary"><%= number_with_delimiter(pi.unit_price) %> <%= currency_tag(pi.currency) %> / MT</span><div class="fw-semibold"><%= number_with_delimiter(pi.total_price) %> <%= currency_tag(pi.currency) %></div></td>
                 <td><%= pi.incoterm %> <%= pi.pod %></td>
                 <td class="text-nowrap"><%= pi.issue_date&.strftime('%d %b %y') || '—' %></td>
                 <td>

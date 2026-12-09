@@ -53,7 +53,7 @@
               <div class="col"><small class="text-warning"><%= number_with_delimiter(swift.amount.to_i, delimiter: ',') %></small></div>
               <div class="col"><small class="text-success"><%= swift.confirmed.present? ? swift.confirm_at.strftime('%Y-%m-%d') : "-" %></small></div>
               <div class="col"></div>
-              <div class="col"><small class="text-secondary"><%= swift.currency %></small></div>
+              <div class="col"><%= currency_tag(swift.currency) %></div>
             </div>
             <% end %>
           </p>
@@ -99,7 +99,7 @@
               </div>
               <div class="col">
                 <br>
-                <small> <%= @project.pi.currency %></small>
+                <%= currency_tag(@project.pi.currency) %>
               </div>
             </div>
 

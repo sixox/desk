@@ -49,7 +49,7 @@
       <div class="po-form__field">
         <%= form.label :currency %>
         <%= form.select :currency,
-          options_for_select(Pi::CURRENCY, selected: form.object.currency),
+          options_for_select(Pi::CURRENCY.map { |value| [currency_code_for(value), value] }, selected: form.object.currency),
           { prompt: "Currency" },
           { class: "form-select", required: true } %>
       </div>

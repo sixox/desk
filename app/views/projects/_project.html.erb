@@ -124,7 +124,7 @@
 
           <span class="small fw-semibold">
             <%= number_with_delimiter(pi.total_price.to_i) %>
-            <%= pi.currency&.upcase %>
+            <%= currency_tag(pi.currency) %>
           </span>
 
         </div>

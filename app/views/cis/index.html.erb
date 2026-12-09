@@ -124,7 +124,7 @@
                 else
                   ["pending", "Awaiting confirmation"]
                 end
-                currency = pi&.currency.to_s.upcase.presence || "—"
+                currency = currency_tag(pi&.currency)
               %>
               <tr>
                 <td>
@@ -147,13 +147,13 @@
                 </td>
                 <td class="text-end">
                   <span class="ci-index__amount"><%= number_with_delimiter(ci.total_price) %></span>
-                  <small><%= currency %></small>
+                  <%= currency %>
                   <small>Balance: <%= number_with_delimiter(ci.balance_payment) %></small>
                 </td>
                 <td>
                   <span class="ci-index__status ci-index__status--<%= payment_state %>"><%= payment_label %></span>
                   <% if swift.present? %>
-                    <small><%= number_with_delimiter(swift.amount) %> <%= swift.currency.to_s.upcase %></small>
+                    <small><%= number_with_delimiter(swift.amount) %> <%= currency_tag(swift.currency) %></small>
                   <% end %>
                 </td>
                 <td>
@@ -206,7 +206,7 @@
             else
               ["pending", "Awaiting confirmation"]
             end
-            currency = pi&.currency.to_s.upcase.presence || "—"
+            currency = currency_tag(pi&.currency)
           %>
           <article class="ci-index__mobile-card">
             <div class="ci-index__mobile-top">
@@ -237,7 +237,7 @@
             <% if swift.present? %>
               <div class="ci-index__mobile-swift">
                 <i class="fa-solid fa-money-bill-transfer"></i>
-                <span><%= number_with_delimiter(swift.amount) %> <%= swift.currency.to_s.upcase %></span>
+                <span><%= number_with_delimiter(swift.amount) %> <%= currency_tag(swift.currency) %></span>
                 <span><%= swift.bank&.name || "Bank not specified" %></span>
               </div>
             <% end %>

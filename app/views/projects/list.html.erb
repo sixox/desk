@@ -1,7 +1,7 @@
 
 
 
-<div class="mx-auto mt-1">
+<div class="mx-auto mt-1 project-list-page">
   <div class="card mt-4 mb-1">
     <div class="card-body">
       <h3 class="text-center mb-3">Search in projects</h3>
@@ -69,7 +69,7 @@
               <td><small><%= project.pi&.number %></small></td>
               <td><small><%= project.pi&.issue_date %></small></td>
               <td><small><%= project.pi&.quantity.to_i %></small></td>
-              <td><small><%= project.pi&.unit_price.to_i %></small></td>
+              <td><small><%= project.pi&.unit_price.to_i %> <%= currency_tag(project.pi&.currency) %></small></td>
               <td><small><%= project.pi&.agent %></small></td>
               <td><small><%= project.pi&.commission %></small></td>
               <td><small><%= project.pi&.product %></small></td>
@@ -109,7 +109,7 @@
               <td><small><%= project.pi&.number %></small></td>
               <td><small><%= project.pi&.issue_date %></small></td>
               <td><small><%= project.pi&.quantity.to_i %></small></td>
-              <td><small><%= project.pi&.unit_price.to_i %></small></td>
+              <td><small><%= project.pi&.unit_price.to_i %> <%= currency_tag(project.pi&.currency) %></small></td>
               <td><small><%= project.pi&.agent %></small></td>
               <td><small><%= project.pi&.commission %></small></td>
               <td><small><%= project.pi&.product %></small></td>

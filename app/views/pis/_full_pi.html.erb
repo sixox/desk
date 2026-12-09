@@ -12,7 +12,7 @@
     ['Awaiting confirmation', 'warning']
   end
 %>
-<%= form_with url: confirm_or_reject_pi_path(pi), method: :patch, class: 'erp-form' do |form| %>
+<%= form_with url: confirm_or_reject_pi_path(pi), method: :patch, class: 'erp-form pi-full-view' do |form| %>
   <div class="modal-body">
     <section class="border rounded-3 p-3 mb-3">
       <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
@@ -35,12 +35,12 @@
         <div class="col-4 text-end"><small class="text-body-secondary d-block">Quantity</small><span class="fs-5"><%= number_with_delimiter(pi.quantity) %></span> MT</div>
       </div>
       <div class="row g-2 rounded p-2 mx-0 mb-3" style="background:rgba(100,116,139,.08)">
-        <div class="col-sm-4"><small class="text-body-secondary d-block">Unit price / MT</small><span class="fs-5"><%= number_with_delimiter(pi.unit_price) %></span> <small><%= pi.currency %></small></div>
+        <div class="col-sm-4"><small class="text-body-secondary d-block">Unit price / MT</small><span class="fs-5"><%= number_with_delimiter(pi.unit_price) %></span> <%= currency_tag(pi.currency) %></div>
         <div class="col-sm-4"><small class="text-body-secondary d-block">Advance / Payment Terms</small><span class="fs-5"><%= pi.payment_term %></span></div>
-        <div class="col-sm-4"><small class="text-body-secondary d-block">Total invoice value</small><span class="fs-5 text-success"><%= number_with_delimiter(pi.total_price) %></span> <small><%= pi.currency %></small></div>
+        <div class="col-sm-4"><small class="text-body-secondary d-block">Total invoice value</small><span class="fs-5 text-success"><%= number_with_delimiter(pi.total_price) %></span> <%= currency_tag(pi.currency) %></div>
       </div>
       <div class="row g-3 small">
-        <% [['Incoterm / Destination', [pi.incoterm, pi.pod].compact.join(' ')], ['Loading Port', pi.pol], ['Delivery Time', pi.delivery_time.present? ? "#{pi.delivery_time} days" : nil], ['Validity', pi.validity.present? ? "#{pi.validity} days" : nil], ['Bank Account', pi.account&.display_name_with_bank.presence || pi.bank_account], ['Agent', pi.agent], ['Commission / MT', pi.commission.present? ? "$#{pi.commission}" : nil], ['Tolerance', pi.tolerance.present? ? "#{pi.tolerance}%" : nil]].each do |label, value| %>
+        <% [['Incoterm / Destination', [pi.incoterm, pi.pod].compact.join(' ')], ['Loading Port', pi.pol], ['Delivery Time', pi.delivery_time.present? ? "#{pi.delivery_time} days" : nil], ['Validity', pi.validity.present? ? "#{pi.validity} days" : nil], ['Bank Account', pi.account&.display_name_with_bank.presence || pi.bank_account], ['Agent', pi.agent], ['Commission / MT', pi.commission.present? ? safe_join([number_with_delimiter(pi.commission), currency_tag(pi.currency)], ' ') : nil], ['Tolerance', pi.tolerance.present? ? "#{pi.tolerance}%" : nil]].each do |label, value| %>
           <div class="col-6 col-md-3"><small class="text-body-secondary d-block"><%= label %></small><%= value.presence || '—' %></div>
         <% end %>
       </div>

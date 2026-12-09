@@ -1,34 +1,83 @@
 <%
-  costs = [[:purchase, 'Purchase'], [:packing_cost, 'Packing'], [:transport, 'Transport'], [:custom_cost, 'Custom & Port'], [:freight, 'Freight'], [:insurance, 'Insurance'], [:inspection, 'Inspection'], [:other_cost, 'Other Cost'], [:internal_commission, 'Internal Commission'], [:foreign_commission, 'Foreign Commission']]
+  costs = [
+    [:purchase, 'Purchase'],
+    [:packing_cost, 'Packing'],
+    [:transport, 'Transport'],
+    [:custom_cost, 'Custom & Port'],
+    [:freight, 'Freight'],
+    [:insurance, 'Insurance'],
+    [:inspection, 'Inspection'],
+    [:other_cost, 'Other Cost'],
+    [:internal_commission, 'Internal Commission'],
+    [:foreign_commission, 'Foreign Commission']
+  ]
+
   items = costs.map { |attribute, label| [label, pi.public_send(attribute)] }
   entered = items.all? { |_, value| value.present? }
   sum = items.sum { |_, value| value.to_d }
-  # Retain the original review formula until finance confirms its currency basis.
+
+  # Keep the existing forecast basis for the Profit Margin metric.
   unit = pi.unit_price.to_d * (pi.currency == 'dollar' ? 1 : BigDecimal('3.67'))
   profit = unit - sum.to_i
   margin = entered && pi.unit_price.present? && !unit.zero? ? profit / unit * 100 : nil
-  interest = entered && !sum.zero? && pi.cttd.to_d.positive? && pi.unit_price.present? ? (profit / sum * 365) / pi.cttd.to_d : nil
+  iri = pi.forecast_iri
+
   fmt = ->(value) { number_with_precision(value, precision: 2, delimiter: ',') }
 %>
-<section class="border rounded-3 p-3" style="background:rgba(25,135,84,.045)">
+
+<section class="pi-forecast border rounded-3 p-3" style="background:rgba(25,135,84,.045)">
   <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
     <h5 class="mb-0"><i class="fa-solid fa-chart-pie text-success me-1"></i> Forecast</h5>
     <small class="text-body-secondary">Internal management</small>
   </div>
+
   <div class="row g-3 mb-3">
-    <div class="col-6"><small class="text-body-secondary d-block">Sales by</small><%= pi.sales_by.presence || '—' %></div>
-    <div class="col-6"><small class="text-body-secondary d-block">Customer Settlement Time</small><%= pi.cttd.present? ? "#{pi.cttd} days" : '—' %></div>
+    <div class="col-6">
+      <small class="text-body-secondary d-block">Sales by</small>
+      <%= pi.sales_by.presence || '—' %>
+    </div>
+    <div class="col-6">
+      <small class="text-body-secondary d-block">Customer Settlement Time (CTTD)</small>
+      <%= pi.cttd.present? ? "#{pi.cttd} days" : '—' %>
+    </div>
   </div>
+
   <div class="row g-2">
     <% items.each do |label, value| %>
-      <div class="col-md-6"><div class="d-flex justify-content-between align-items-center gap-2 py-1 px-2 small"><span class="text-body-secondary"><%= label %></span><span><%= value.present? ? "$#{fmt.call(value)}" : '—' %></span></div></div>
+      <div class="col-md-6">
+        <div class="d-flex justify-content-between align-items-center gap-2 py-2 px-2">
+          <span class="text-body-secondary"><%= label %></span>
+          <strong class="text-nowrap">
+            <% if value.present? %>
+              <%= fmt.call(value) %> <%= currency_tag(pi.currency) %>
+            <% else %>
+              —
+            <% end %>
+          </strong>
+        </div>
+      </div>
     <% end %>
   </div>
-  <div class="d-flex justify-content-between border-top mt-2 pt-2 mb-3"><strong>Total entered costs</strong><strong>$<%= fmt.call(sum) %></strong></div>
+
+  <div class="d-flex justify-content-between align-items-center border-top mt-2 pt-3 mb-3">
+    <strong>Total entered costs</strong>
+    <strong><%= fmt.call(sum) %> <%= currency_tag(pi.currency) %></strong>
+  </div>
+
   <div class="row g-2">
-    <% [['Profit Margin (legacy)', margin], ['Interest (legacy)', interest]].each do |label, value| %>
-      <div class="col-6"><div class="border rounded-2 p-3 text-center"><small class="text-body-secondary d-block"><%= label %></small><span class="fs-4 <%= value && value.negative? ? 'text-danger' : 'text-success' %>"><%= value.nil? ? '—' : "#{fmt.call(value)}%" %></span></div></div>
+    <% [['Profit Margin', margin], ['IRI · دوره بازگشت سرمایه', iri]].each do |label, value| %>
+      <div class="col-6">
+        <div class="pi-forecast__metric border rounded-2 p-3 text-center h-100">
+          <small class="text-body-secondary d-block"><%= label %></small>
+          <span class="fs-4 <%= value && value.negative? ? 'text-danger' : 'text-success' %>">
+            <%= value.nil? ? '—' : "#{fmt.call(value)}%" %>
+          </span>
+        </div>
+      </div>
     <% end %>
   </div>
-  <small class="d-block text-body-secondary mt-2">Existing forecast formulas retained. Currency conversion, cost rounding and interest scaling require finance verification; do not use these estimates as actual profit or interest.</small>
+
+  <small class="d-block text-body-secondary mt-3">
+    Forecast figures are estimates. IRI uses the historical CTTD-based calculation.
+  </small>
 </section>

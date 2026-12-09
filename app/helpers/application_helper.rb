@@ -13,6 +13,18 @@ module ApplicationHelper
 	end
 
 
+	def currency_code_for(value)
+		raw_currency = value.respond_to?(:currency) ? value.currency : value
+		ApplicationRecord::CURRENCY_CODES.fetch(raw_currency.to_s.downcase, raw_currency.to_s.upcase.presence || "—")
+	end
+
+	def currency_tag(value)
+		raw_currency = value.respond_to?(:currency) ? value.currency : value
+		key = raw_currency.to_s.downcase
+		color_key = %w[dollar dirham rial euro].include?(key) ? key : "default"
+		content_tag(:span, currency_code_for(raw_currency), class: "currency-code currency-code--#{color_key}")
+	end
+
 	def risk_level_tag(project)
 		if project.risk.present?
 			case project.risk

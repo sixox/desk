@@ -22,9 +22,7 @@
             <div class="row border-bottom">
               <div class="col"><small class="text-muted fw-bold"><%= number_with_delimiter(swift.amount.to_i, delimiter: ',') %></small></div>
               <div class="col">
-                <small class="timeline-small">
-                  <%= swift.currency %>
-                </small>
+                <%= currency_tag(swift.currency) %>
               </div>
               <div class="col"><small class="text-success"><%= swift.confirmed.present? ? swift.confirm_at.strftime('%Y-%m-%d') : "-" %></small></div>
               <div class="col"><small class="text-secondary"><%= swift.advance ? "advance" : "balance" %></small></div>
@@ -38,14 +36,14 @@
                 <div class="">
                     <small class="timeline-small border-bottom"> total balance</small><br>
                     <small class="fw-bold"><%= number_with_delimiter(project.total_balance_swifts.to_i, delimiter: ',') %></small>
-                    <small class="text-success" style="font-size: 10px;">dirham</small>
+                    <%= currency_tag("dirham") %>
                 </div>
               </div>
               <div class="col-auto">
                 <div class="">
                     <small class="timeline-small border-bottom"> total swifts </small><br>
                     <small class="fw-bold"><%= number_with_delimiter(project.total_swifts_amount.to_i, delimiter: ',') %></small>
-                    <small class="text-success" style="font-size: 10px;">dirham</small>
+                    <%= currency_tag("dirham") %>
                   </div>
               </div>
             </div>

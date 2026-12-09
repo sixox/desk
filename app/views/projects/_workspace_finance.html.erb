@@ -243,7 +243,7 @@
 
                 <strong>
                   <%= number_with_delimiter(swift.amount) %>
-                  <small><%= swift.currency.to_s.upcase %></small>
+                  <%= currency_tag(swift.currency) %>
                 </strong>
 
               </div>
@@ -258,9 +258,7 @@
 
                 <strong>
                   <%= number_with_delimiter(swift.deposited_amount) %>
-                  <small>
-                    <%= swift.bank&.currency.to_s.upcase.presence || "—" %>
-                  </small>
+                  <%= currency_tag(swift.bank&.currency) %>
                 </strong>
 
               </div>
@@ -422,7 +420,7 @@
 
                 <strong>
                   <%= number_with_delimiter(order.amount) %>
-                  <small><%= order.currency.to_s.upcase %></small>
+                  <%= currency_tag(order.currency) %>
                 </strong>
 
               <% end %>

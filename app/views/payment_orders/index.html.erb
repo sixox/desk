@@ -128,7 +128,7 @@
 
               <strong>
                 <%= number_with_delimiter(pi.unit_price, delimiter: ",") %>
-                <small><%= pi.currency %></small>
+                <%= currency_tag(pi.currency) %>
               </strong>
 
               <%= link_to pi_path(pi),
@@ -255,14 +255,14 @@
               <small>
                 <span class="text-danger">
                   -<%= number_with_delimiter(transfer.withdraw_amount, delimiter: ",") %>
-                  <%= transfer.withdraw_from_bank.currency %>
+                  <%= currency_tag(transfer.withdraw_from_bank.currency) %>
                 </span>
 
                 <span class="mx-1">·</span>
 
                 <span class="text-success">
                   +<%= number_with_delimiter(transfer.deposited_amount, delimiter: ",") %>
-                  <%= transfer.deposited_to_bank.currency %>
+                  <%= currency_tag(transfer.deposited_to_bank.currency) %>
                 </span>
 
               </small>

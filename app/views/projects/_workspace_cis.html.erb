@@ -8,7 +8,7 @@ new_ci = @new_ci || project.cis.build
 
 pi = project.pi
 customer = pi&.customer
-currency = pi&.currency.to_s.upcase
+currency = currency_tag(pi&.currency)
 %>
 
 <div class="m-card project-finance__ci-workspace">
@@ -226,7 +226,7 @@ currency = pi&.currency.to_s.upcase
                           <%= number_with_delimiter(ci.total_price) %>
                         </strong>
 
-                        <small><%= currency %></small>
+                        <%= currency %>
                       </td>
 
                     </tr>
@@ -245,7 +245,7 @@ currency = pi&.currency.to_s.upcase
                   <span>ADVANCE</span>
                   <strong>
                     <%= number_with_delimiter(ci.advance_payment) %>
-                    <small><%= currency %></small>
+                    <%= currency %>
                   </strong>
                 </div>
 
@@ -254,7 +254,7 @@ currency = pi&.currency.to_s.upcase
                   <span>BALANCE</span>
                   <strong>
                     <%= number_with_delimiter(ci.balance_payment) %>
-                    <small><%= currency %></small>
+                    <%= currency %>
                   </strong>
                 </div>
 
@@ -263,7 +263,7 @@ currency = pi&.currency.to_s.upcase
                   <span>INVOICE TOTAL</span>
                   <strong>
                     <%= number_with_delimiter(ci.total_price) %>
-                    <small><%= currency %></small>
+                    <%= currency %>
                   </strong>
                 </div>
 
@@ -303,7 +303,7 @@ currency = pi&.currency.to_s.upcase
 
                   <strong>
                     <%= number_with_delimiter(ci_swift.amount) %>
-                    <small><%= ci_swift.currency.to_s.upcase %></small>
+                    <%= currency_tag(ci_swift.currency) %>
                   </strong>
                 </div>
 
@@ -316,9 +316,7 @@ currency = pi&.currency.to_s.upcase
 
                   <strong>
                     <%= number_with_delimiter(ci_swift.deposited_amount) %>
-                    <small>
-                      <%= ci_swift.bank&.currency.to_s.upcase.presence || "—" %>
-                    </small>
+                    <%= currency_tag(ci_swift.bank&.currency) %>
                   </strong>
                 </div>
 

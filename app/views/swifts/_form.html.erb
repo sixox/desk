@@ -27,7 +27,7 @@
       </div>
       <div class="col-md-6">
         <%= form.label :currency, class: 'form-label small fw-bold' %>
-        <%= form.select :currency, Pi::CURRENCY, {prompt: 'Select currency'}, {class: 'form-select', required: true} %>
+        <%= form.select :currency, Pi::CURRENCY.map { |value| [currency_code_for(value), value] }, {prompt: 'Select currency'}, {class: 'form-select', required: true} %>
       </div>
       <div class="col-md-6">
         <%= form.label :from, 'From', class: 'form-label small fw-bold' %>

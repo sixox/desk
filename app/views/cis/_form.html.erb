@@ -26,7 +26,7 @@
       <div class="ci-form__pi-summary">
         <div><small>Product</small><strong><%= pi.product.presence || "—" %></strong></div>
         <div><small>Destination / Term</small><strong><%= [pi.incoterm, pi.pod].compact_blank.join(" ").presence || "—" %></strong></div>
-        <div><small>PI unit price</small><strong><%= number_with_delimiter(pi.unit_price) %> <%= pi.currency %></strong></div>
+        <div><small>PI unit price</small><strong><%= number_with_delimiter(pi.unit_price) %> <%= currency_tag(pi.currency) %></strong></div>
       </div>
     <% end %>
 

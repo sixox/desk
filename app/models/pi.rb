@@ -102,10 +102,26 @@
 
 
    CURRENCY = ['dollar', 'dirham', 'rial', 'euro']
+   FORECAST_COST_FIELDS = %i[purchase packing_cost transport custom_cost freight insurance inspection other_cost internal_commission foreign_commission].freeze
    PAYMENT_TERM = ['30% advance', '20% advance']
    POL = ['IRAN', 'UAE', 'BND/IRAN']
    PACKING_TYPE = ['180kg new drums', 'Jumbo', '180kg second hand drums', '150kg drums','200kg new drums', '200kg second hand drums', 'bulk', 'cartons', 'flexi', 'IBC 1MT', 'PLASTIC TANK']
    SELLER = ['ZigguratOil', 'WhiteSands']
+
+  # Historical CTTD-based IRI used in the original PI forecast.
+  # Preserve its original currency basis and cost rounding.
+  def forecast_iri
+    values = FORECAST_COST_FIELDS.map { |attribute| public_send(attribute) }
+    return nil unless values.all?(&:present?) && unit_price.present? && cttd.to_d.positive?
+
+    total_cost = values.sum { |value| value.to_d }
+    return nil if total_cost.zero?
+
+    unit = unit_price.to_d * (currency.to_s.downcase == "dollar" ? BigDecimal("1") : BigDecimal("3.67"))
+    profit = unit - total_cost.to_i
+
+    (profit / total_cost * 365) / cttd.to_d
+  end
 
   scope :without_project, -> { 
     left_outer_joins(:project).where(projects: { id: nil }) 

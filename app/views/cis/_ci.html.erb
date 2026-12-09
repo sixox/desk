@@ -39,8 +39,8 @@
   <div class="ci-index__mobile-details">
     <div><small>Product</small><strong><%= pi&.product || "—" %></strong></div>
     <div><small>Net / Gross</small><strong><%= ci.net_weight %> / <%= ci.gross_weight %> MT</strong></div>
-    <div><small>Total</small><strong><%= number_with_delimiter(ci.total_price) %> <%= pi&.currency %></strong></div>
-    <div><small>Balance</small><strong><%= number_with_delimiter(ci.balance_payment) %> <%= pi&.currency %></strong></div>
+    <div><small>Total</small><strong><%= number_with_delimiter(ci.total_price) %> <%= currency_tag(pi&.currency) %></strong></div>
+    <div><small>Balance</small><strong><%= number_with_delimiter(ci.balance_payment) %> <%= currency_tag(pi&.currency) %></strong></div>
   </div>
 
   <div class="ci-index__mobile-footer">

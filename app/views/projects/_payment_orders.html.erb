@@ -56,7 +56,7 @@
               <div class="d-flex justify-content-between align-items-start mb-3">
                 <div>
                   <div class="fw-semibold">
-                    <%= report[:currency].humanize %>
+                    <%= currency_tag(report[:currency]) %>
                   </div>
                   <small class="text-muted">
                     <%= report[:count] %> related orders
@@ -247,7 +247,7 @@
                           strip_insignificant_zeros: true
                         ) %>
                     <small class="text-muted">
-                      <%= order.currency.to_s.humanize %>
+                      <%= currency_tag(order.currency) %>
                     </small>
                   <% end %>
                 </td>

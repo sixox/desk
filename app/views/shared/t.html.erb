@@ -73,8 +73,8 @@ class DocxGenerator
         "POL" => model_object.pol.upcase,
         "POD" => model_object.pod.upcase,
         "TOLERANCE" => model_object.tolerance,
-        "SHORT_CURRENCY" => model_object.currency == "dollar" ? "USD" : "AED",
-        "CURRENCY" => model_object.currency.upcase,
+        "SHORT_CURRENCY" => model_object.currency_code,
+        "CURRENCY" => model_object.currency_code,
         "TERM" => model_object.incoterm.upcase,
         "ACCOUNT" => model_object.account.details.split("\n")
       }
@@ -95,13 +95,13 @@ class DocxGenerator
         "NET" => model_object.net_weight,
         "GROSS" => model_object.gross_weight,
         "UNIT_PRICE" => model_object.pi.unit_price.to_i,
-        "SHORT_CURRENCY" => model_object.pi.currency == "dollar" ? "USD" : "AED",
+        "SHORT_CURRENCY" => model_object.pi.currency_code,
         "TERM" => model_object.pi.incoterm.upcase,
         "TOTAL_PRICE" => model_object.total_price.to_i,
         "ADVANCE" => model_object.advance_payment.to_i,
         "BALANCE" => model_object.balance_payment.to_i,
         "TOTAL_PRICE_IN_WORDS" => model_object.total_price.to_i.to_words.upcase,
-        "CURRENCY" => model_object.pi.currency.upcase,
+        "CURRENCY" => model_object.pi.currency_code,
         "ACCOUNT" => model_object.account.details.split("\n")
 
 

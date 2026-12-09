@@ -20,8 +20,8 @@
             <% rejected = swift.rejected?; confirmed = swift.confirmed? && !rejected; color = rejected ? '#c12d40' : confirmed ? '#16834f' : '#c08a28' %>
             <tr>
               <td style="border-left:4px solid <%= color %>;" class="text-nowrap"><strong>#<%= swift.id %></strong> <% if swift.announce? %><i class="fa-solid fa-bullhorn text-success"></i><% end %><div class="small text-muted"><%= swift.created_at&.strftime('%d %b %Y') %></div></td>
-              <td class="text-nowrap"><strong><%= number_with_delimiter(swift.amount) %></strong> <small><%= swift.currency.to_s.upcase %></small></td>
-              <td class="text-nowrap"><%= swift.deposited_amount.nil? ? '—' : number_with_delimiter(swift.deposited_amount) %> <small><%= swift.bank&.currency.to_s.upcase %></small></td>
+              <td class="text-nowrap"><strong><%= number_with_delimiter(swift.amount) %></strong> <%= currency_tag(swift.currency) %></td>
+              <td class="text-nowrap"><%= swift.deposited_amount.nil? ? '—' : number_with_delimiter(swift.deposited_amount) %> <%= currency_tag(swift.bank&.currency) %></td>
               <td><strong><%= swift.from.presence || '—' %></strong><div class="small text-muted"><%= swift.bank&.name || '—' %></div></td>
               <td>
                 <% if swift.car_project %>

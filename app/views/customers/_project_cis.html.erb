@@ -29,7 +29,7 @@
                 </small>
               </div>
               <div class="col"><small class="text-muted fw-bold"><%= number_with_delimiter(ci.balance_payment.to_i, delimiter: ',') %></small> 
-                <small class="timeline-small" style="font-size: 10px ;"><%= ci.pi.currency %></small></div>
+                <%= currency_tag(ci.pi.currency) %></div>
               <div class="col"><small class="text-success"><%= ci.issue_date.strftime('%Y-%m-%d')  %></small></div>
               <div class="col-1">
                 <% if ci.swift.present?%>
@@ -49,7 +49,7 @@
                <div class="mt-2">
                     
                     <span class="fw-bold"><%= number_with_delimiter(pi.cis.sum(:balance_payment).to_i, delimiter: ',') %></span>
-                    <small class="text-success" style="font-size: 10px;"><%= pi.currency %></small>
+                    <%= currency_tag(pi.currency) %>
                   </div>
               </div>
             </div>

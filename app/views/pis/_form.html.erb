@@ -43,7 +43,7 @@
       <div class="col-md-3"><%= render field, form: form, attribute: :quantity, label: 'Quantity (MT)', type: :number_field, required: true, input_options: {id: 'quantity_field', step: 'any'} %></div>
       <div class="col-md-3"><%= render field, form: form, attribute: :unit_price, type: :number_field, required: true, input_options: {id: 'unit_price_field', step: '0.0001'} %></div>
       <div class="col-md-3"><%= render field, form: form, attribute: :total_price, type: :number_field, required: true, input_options: {step: '0.0001'} %></div>
-      <div class="col-md-3"><%= render field, form: form, attribute: :currency, type: :select, choices: Pi::CURRENCY, select_options: {prompt: 'Select currency'}, required: true %></div>
+      <div class="col-md-3"><%= render field, form: form, attribute: :currency, type: :select, choices: Pi::CURRENCY.map { |value| [currency_code_for(value), value] }, select_options: {prompt: 'Select currency'}, required: true %></div>
       <div class="col-md-6"><%= render field, form: form, attribute: :payment_term, label: 'Advance % / Payment Terms', hint: 'Enter 0 if there is no advance payment.', required: true %></div>
     </div>
     <div class="erp-form__divider"></div>

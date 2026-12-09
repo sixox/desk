@@ -5,7 +5,6 @@
   accounts = Account.includes(:bank).order(:id)
   customers = Customer.order(:nickname)
 
-  currency = pi.currency.to_s.upcase
 
   pi_status, pi_status_class =
     if pi.confirmed? && pi.rejected?
@@ -56,6 +55,8 @@
     if forecast_sales_value.positive?
       forecast_profit_total / forecast_sales_value * 100
     end
+
+  forecast_iri = pi.forecast_iri
 %>
 
 
@@ -261,7 +262,7 @@
       <div>
         <span>Unit Price</span>
         <strong>
-          <%= currency %>
+          <%= currency_tag(pi.currency) %>
           <%= number_with_delimiter(pi.unit_price) %>
           <small>/ MT</small>
         </strong>
@@ -279,7 +280,7 @@
         <span>Total Invoice Value</span>
 
         <strong>
-          <%= currency %>
+          <%= currency_tag(pi.currency) %>
           <%= number_with_delimiter(pi.total_price) %>
         </strong>
 
@@ -331,7 +332,7 @@
         <div>
           <span>Shipment Rate</span>
           <strong>
-            <%= pi.shipment_rate.present? ? "#{currency} #{number_with_delimiter(pi.shipment_rate)}" : "—" %>
+            <% if pi.shipment_rate.present? %><%= currency_tag(pi.currency) %> <%= number_with_delimiter(pi.shipment_rate) %><% else %>—<% end %>
           </strong>
         </div>
 
@@ -367,8 +368,7 @@
         <div>
           <span>Commission</span>
           <strong>
-            <%= pi.commission.present? ?
-              "#{currency} #{number_with_delimiter(pi.commission)} / MT" : "—" %>
+            <% if pi.commission.present? %><%= currency_tag(pi.currency) %> <%= number_with_delimiter(pi.commission) %> / MT<% else %>—<% end %>
           </strong>
         </div>
 
@@ -427,7 +427,7 @@
               <span><%= label %></span>
 
               <strong>
-                <%= currency %>
+                <%= currency_tag(pi.currency) %>
                 <%= number_with_precision(
                   value,
                   precision: 2,
@@ -450,7 +450,7 @@
           <div>
             <span>Forecast Cost / MT</span>
             <strong>
-              <%= currency %>
+              <%= currency_tag(pi.currency) %>
               <%= number_with_precision(
                 forecast_cost_per_mt,
                 precision: 2,
@@ -463,7 +463,7 @@
           <div>
             <span>Forecast Selling Price / MT</span>
             <strong>
-              <%= currency %>
+              <%= currency_tag(pi.currency) %>
               <%= number_with_delimiter(pi.unit_price) %>
             </strong>
           </div>
@@ -471,7 +471,7 @@
           <div class="is-profit">
             <span>Forecast Profit / MT</span>
             <strong>
-              <%= currency %>
+              <%= currency_tag(pi.currency) %>
               <%= number_with_precision(
                 forecast_profit_per_mt,
                 precision: 2,
@@ -489,7 +489,7 @@
           <div>
             <span>Total Sales Value</span>
             <strong>
-              <%= currency %>
+              <%= currency_tag(pi.currency) %>
               <%= number_with_delimiter(pi.total_price) %>
             </strong>
           </div>
@@ -497,7 +497,7 @@
           <div>
             <span>Total Forecast Cost</span>
             <strong>
-              <%= currency %>
+              <%= currency_tag(pi.currency) %>
               <%= number_with_precision(
                 forecast_total_cost,
                 precision: 2,
@@ -510,7 +510,7 @@
           <div class="is-profit">
             <span>Total Forecast Profit</span>
             <strong>
-              <%= currency %>
+              <%= currency_tag(pi.currency) %>
               <%= number_with_precision(
                 forecast_profit_total,
                 precision: 2,
@@ -528,6 +528,16 @@
             </strong>
           </div>
 
+        </div>
+
+        <div class="project-pi-forecast__iri">
+          <div>
+            <span>IRI · دوره بازگشت سرمایه</span>
+            <small>Based on CTTD: <%= pi.cttd.presence || "—" %> days</small>
+          </div>
+          <strong class="<%= forecast_iri && forecast_iri.negative? ? 'is-negative' : 'is-positive' %>">
+            <%= forecast_iri.present? ? "#{number_with_precision(forecast_iri, precision: 2)}%" : "—" %>
+          </strong>
         </div>
 
         <div class="project-pi-forecast__note">
@@ -683,7 +693,7 @@
                 form: form,
                 attribute: :currency,
                 type: :select,
-                choices: Pi::CURRENCY,
+                choices: Pi::CURRENCY.map { |value| [currency_code_for(value), value] },
                 select_options: { prompt: "Select currency" },
                 required: true %>
             </div>

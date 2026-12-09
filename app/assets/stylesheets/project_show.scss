@@ -3244,3 +3244,144 @@
     margin-left: 8px;
   }
 }
+
+/* DESK CURRENCY CODES + READABLE PROJECT TYPOGRAPHY */
+
+.currency-code {
+  display: inline-block;
+  margin-left: .14em;
+  font-size: .78em !important;
+  font-weight: 850;
+  letter-spacing: .045em;
+  line-height: 1.2;
+  white-space: nowrap;
+  vertical-align: baseline;
+}
+
+.currency-code--dollar { color: #356ac3 !important; }
+.currency-code--dirham { color: #118b78 !important; }
+.currency-code--rial { color: #7956b5 !important; }
+.currency-code--euro { color: #ad741f !important; }
+.currency-code--default { color: #64748b !important; }
+
+.pi-forecast { font-size: 14px; }
+
+.pi-forecast .small,
+.pi-forecast small { font-size: 12px !important; }
+
+.pi-forecast__metric {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  min-height: 96px;
+  background: rgba(255, 255, 255, .82);
+}
+
+.pi-forecast__metric > span { font-weight: 800; }
+
+.pi-full-view { font-size: 14px; }
+
+.pi-full-view .small,
+.pi-full-view small { font-size: 12px !important; }
+
+.pi-index .table { font-size: 14px !important; }
+
+.pi-index .table thead,
+.pi-index .table .small { font-size: 12px !important; }
+
+.project-list-page .table { font-size: 13px; }
+.project-list-page .table small { font-size: 11px; }
+
+.ci-index { font-size: 14px; }
+.ci-index table { font-size: 13px; }
+.ci-index small { font-size: 12px; }
+
+.project-show .project-pi-card__identity span,
+.project-show .project-pi-card__details-grid > div > span,
+.project-show .project-pi-forecast__eyebrow,
+.project-show .project-pi-forecast__private,
+.project-show .project-pi-forecast__cost-item > span,
+.project-show .project-pi-forecast__summary > div > span,
+.project-show .project-pi-forecast__totals > div > span {
+  font-size: 10px !important;
+}
+
+.project-show .project-pi-card__identity strong,
+.project-show .project-pi-card__details-grid > div > strong {
+  font-size: 13px !important;
+}
+
+.project-show .project-pi-card__commercial > div > span { font-size: 11px !important; }
+.project-show .project-pi-card__commercial strong { font-size: 15px !important; }
+
+.project-show .project-pi-forecast__cost-item strong,
+.project-show .project-pi-forecast__summary strong,
+.project-show .project-pi-forecast__totals strong {
+  font-size: 14px !important;
+}
+
+.project-show .project-pi-forecast__note,
+.project-show .project-finance__footnote { font-size: 11px !important; }
+
+.project-show .project-finance__summary-item > span { font-size: 9px !important; }
+.project-show .project-finance__summary-item > strong { font-size: 14px !important; }
+
+.project-show .project-po-line__number,
+.project-show .project-po-line__amount strong { font-size: 12px !important; }
+
+.project-show .project-po-line__relation,
+.project-show .project-po-line__shared,
+.project-show .project-po-line__status .badge,
+.project-show .project-po-line__date,
+.project-show .project-po-line__hidden { font-size: 10px !important; }
+
+.project-show .project-ci-paper__table th { font-size: 9px !important; }
+
+.project-show .project-ci-paper__table td,
+.project-show .project-ci-paper__table td strong { font-size: 11px !important; }
+
+.project-show .project-ci-paper__table td small { font-size: 10px !important; }
+
+.project-pi-forecast__iri {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 11px;
+  padding: 13px 15px;
+  border: 1px solid #dfe3f7;
+  border-radius: 10px;
+  background: linear-gradient(115deg, #f1f3ff 0%, #fff 100%);
+}
+
+.project-pi-forecast__iri > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.project-pi-forecast__iri span {
+  color: #5965ae;
+  font-size: 11px;
+  font-weight: 850;
+}
+
+.project-pi-forecast__iri small {
+  color: #858da8;
+  font-size: 10px;
+}
+
+.project-pi-forecast__iri strong {
+  color: #4e5db7;
+  font-size: 21px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.project-pi-forecast__iri strong.is-negative { color: #bd4652; }
+
+@media (max-width: 575.98px) {
+  .project-pi-forecast__iri { align-items: flex-start; }
+  .project-pi-forecast__iri strong { font-size: 19px; }
+}
