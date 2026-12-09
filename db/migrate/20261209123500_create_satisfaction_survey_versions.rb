@@ -92,10 +92,15 @@ class CreateSatisfactionSurveyVersions < ActiveRecord::Migration[7.0]
     unless index_exists?(:satisfaction_survey_periods, :active_slot, unique: true)
       add_index :satisfaction_survey_periods, :active_slot, unique: true
     end
-    if connection.supports_check_constraints? &&
-        !check_constraint_exists?(:satisfaction_survey_periods, name: "satisfaction_active_slot_valid")
-      add_check_constraint :satisfaction_survey_periods, "active_slot IS NULL OR active_slot = 1", name: "satisfaction_active_slot_valid"
-    end
+    if connection.supports_check_constraints?
+  existing_constraints = connection.check_constraints(:satisfaction_survey_periods)
+
+  unless existing_constraints.any? { |constraint| constraint.name == "satisfaction_active_slot_valid" }
+    add_check_constraint :satisfaction_survey_periods,
+      "active_slot IS NULL OR active_slot = 1",
+      name: "satisfaction_active_slot_valid"
+  end
+end
 
     unless table_exists?(:satisfaction_survey_responses)
       create_table :satisfaction_survey_responses do |t|
