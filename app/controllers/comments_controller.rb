@@ -10,11 +10,15 @@ class CommentsController < ApplicationController
 
   def new
     @comment = @commentable.comments.new
+    if @commentable.is_a?(MeetingMinute) && request.format.html?
+      redirect_to meeting_minute_path(@commentable)
+    end
   end
 
   def create
     @comment = @commentable.comments.new(comment_params)
     @comment.user = current_user
+    return create_meeting_minute_comment if @commentable.is_a?(MeetingMinute)
     @commentable.star_message!(current_user) if @check == true
 
     respond_to do |format|
@@ -46,8 +50,40 @@ class CommentsController < ApplicationController
 
   private
 
+  def create_meeting_minute_comment
+    saved = @comment.save
+    respond_to do |format|
+      if saved
+        format.turbo_stream do
+          render turbo_stream: [
+            turbo_stream.prepend('comment_items', partial: 'comments/comment', locals: { comment: @comment }),
+            turbo_stream.remove('meeting_minutes_empty_comments'),
+            turbo_stream.update('remote_modal', ''),
+            turbo_stream.update('notices', partial: 'shared/notices', locals: { notice: 'Comment was successfully created.' })
+          ]
+        end
+        format.html do
+          redirect_to meeting_minute_path(@commentable), notice: 'Comment was successfully created.', status: :see_other
+        end
+      else
+        format.turbo_stream do
+          render turbo_stream: turbo_stream.replace('remote_modal', partial: 'shared/turbo_modal', locals: { form_partial: 'comments/form', modal_title: 'Create new comment' }), status: :unprocessable_entity
+        end
+        format.html do
+          redirect_to meeting_minute_path(@commentable), alert: 'Unable to save comment.', status: :see_other
+        end
+      end
+    end
+  end
+
   def set_commentable
-    if params[:payment_order_id]
+    if params[:meeting_minute_id]
+      return head :forbidden unless current_user.is_manager == true
+
+      response.headers['Cache-Control'] = 'private, no-store'
+      @commentable = MeetingMinute.find(params[:meeting_minute_id])
+      @check = false
+    elsif params[:payment_order_id]
       @commentable = PaymentOrder.find(params[:payment_order_id])
       @check = false
     elsif params[:client_id]
@@ -69,7 +105,14 @@ class CommentsController < ApplicationController
   end
 
   def set_comment
-    @comment = Comment.find(params[:id])
+    if @commentable.is_a?(MeetingMinute)
+      @comment = @commentable.comments.find(params[:id])
+    else
+      @comment = Comment.find(params[:id])
+      # The application has generic comment routes. Never let those routes
+      # expose a private meeting comment through a different parent or URL.
+      head :forbidden if @comment.commentable_type == 'MeetingMinute'
+    end
   end
 
   def comment_params

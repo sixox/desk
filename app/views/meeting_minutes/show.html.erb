@@ -1,0 +1,106 @@
+<div class="carops pb-4">
+  <div class="mb-3">
+    <%= link_to meeting_minutes_path, class: "text-secondary text-decoration-none", data: { turbo: false } do %>
+      <i class="fa-solid fa-arrow-left me-1"></i> Meeting Minutes
+    <% end %>
+  </div>
+
+  <header class="carops-heading carops-page-header">
+    <div style="min-width:0; max-width:100%;">
+      <div class="carops-kicker">MEETING MINUTES / RECORD #<%= @meeting_minute.id %></div>
+      <h1 class="text-break"><%= @meeting_minute.display_title %></h1>
+      <p class="fs-6"><i class="fa-regular fa-calendar me-1"></i> <%= @meeting_minute.meeting_date&.strftime("%A, %d %B %Y") || "Meeting date not specified" %></p>
+    </div>
+    <span class="small fw-semibold text-secondary"><i class="fa-solid fa-lock me-1"></i> Managers only</span>
+  </header>
+
+  <div class="row g-3">
+    <div class="col-12 col-xl-8" style="min-width:0;">
+      <section class="carops-panel mb-3">
+        <header class="carops-heading">
+          <div>
+            <div class="carops-kicker">MEETING DOCUMENTS</div>
+            <h2>Attachments</h2>
+          </div>
+          <span class="text-muted"><%= pluralize(@meeting_minute.attachments.size, "file") %></span>
+        </header>
+        <% if @meeting_minute.attachments.attached? %>
+          <div class="list-group list-group-flush">
+            <% @meeting_minute.attachments.each do |file| %>
+              <div class="list-group-item px-0 py-3 d-flex align-items-center flex-wrap gap-3" style="min-width:0;">
+                <i class="fa-regular fa-file-lines text-primary fs-4" aria-hidden="true"></i>
+                <div class="flex-grow-1" style="min-width:0; overflow-wrap:anywhere;">
+                  <div class="fw-semibold"><%= file.filename.to_s %></div>
+                  <small class="text-muted"><%= number_to_human_size(file.byte_size) %></small>
+                </div>
+                <%= link_to meeting_minute_attachment_path(@meeting_minute, file.id), class: "btn btn-sm btn-outline-primary", data: { turbo: false } do %>
+                  <i class="fa-solid fa-download me-1"></i> Download
+                <% end %>
+              </div>
+            <% end %>
+          </div>
+        <% else %>
+          <div class="rounded-3 bg-light p-4 text-center text-muted">
+            <i class="fa-solid fa-paperclip me-1"></i> No attachments added.
+          </div>
+        <% end %>
+      </section>
+
+      <section class="carops-panel">
+        <header class="carops-heading">
+          <div>
+            <div class="carops-kicker">FOLLOW-UP DISCUSSION</div>
+            <h2>Comments</h2>
+          </div>
+          <%= link_to new_meeting_minute_comment_path(@meeting_minute), data: { controller: "bs-modal-form", meeting_minute_id: @meeting_minute.id }, class: "btn btn-primary btn-sm py-2" do %>
+            <i class="fa-solid fa-plus me-1"></i> Add comment
+          <% end %>
+        </header>
+        <ul class="list-group mt-2" id="comment_items" style="overflow-wrap:anywhere;">
+          <% @comments.each do |comment| %>
+            <%= render "comments/comment", comment: comment %>
+          <% end %>
+          <% if @comments.empty? %>
+            <li id="meeting_minutes_empty_comments" class="list-group-item text-muted text-center py-4 border-0">
+              <i class="fa-regular fa-comments me-1"></i> No comments yet. Start the discussion.
+            </li>
+          <% end %>
+        </ul>
+      </section>
+    </div>
+
+    <aside class="col-12 col-xl-4" style="min-width:0;">
+      <section class="carops-panel mb-3">
+        <header class="carops-heading">
+          <div>
+            <div class="carops-kicker">ATTENDANCE</div>
+            <h2>Participants</h2>
+          </div>
+          <i class="fa-solid fa-users text-secondary fs-5" aria-hidden="true"></i>
+        </header>
+        <% if @meeting_minute.participants.present? %>
+          <div style="white-space:pre-wrap; overflow-wrap:anywhere;" dir="auto"><%= @meeting_minute.participants %></div>
+        <% else %>
+          <p class="text-muted mb-0">No participants recorded.</p>
+        <% end %>
+      </section>
+
+      <section class="carops-panel">
+        <header class="carops-heading">
+          <div>
+            <div class="carops-kicker">RECORD INFORMATION</div>
+            <h2>Details</h2>
+          </div>
+        </header>
+        <dl class="mb-0">
+          <dt class="small text-muted fw-normal">Meeting date</dt>
+          <dd class="fw-semibold mb-3"><%= @meeting_minute.meeting_date&.strftime("%d %b %Y") || "Not specified" %></dd>
+          <dt class="small text-muted fw-normal">Created by</dt>
+          <dd class="fw-semibold text-break mb-3"><%= @meeting_minute.created_by&.name.presence || "—" %></dd>
+          <dt class="small text-muted fw-normal">Created at</dt>
+          <dd class="mb-0"><%= l(@meeting_minute.created_at, format: :short) %></dd>
+        </dl>
+      </section>
+    </aside>
+  </div>
+</div>

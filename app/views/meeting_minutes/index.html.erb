@@ -1,0 +1,100 @@
+<div class="carops pb-4">
+  <header class="carops-heading carops-page-header">
+    <div>
+      <div class="carops-kicker">WORKSPACE / MANAGEMENT RECORDS</div>
+      <h1>Meeting Minutes</h1>
+      <p class="fs-6">Meeting records, participants, attachments and follow-up discussions.</p>
+    </div>
+    <%= link_to new_meeting_minute_path, class: "btn btn-primary px-3 py-2", data: { turbo: false } do %>
+      <i class="fa-solid fa-plus me-2"></i> New meeting minutes
+    <% end %>
+  </header>
+
+  <div class="row g-3 mb-3">
+    <div class="col-12 col-sm-6">
+      <div class="carops-kpi h-100">
+        <i class="fa-solid fa-clipboard-list carops-blue" aria-hidden="true"></i>
+        <strong><%= @total_count %></strong>
+        <span class="fs-6">Total meeting records</span>
+      </div>
+    </div>
+    <div class="col-12 col-sm-6">
+      <div class="carops-kpi h-100">
+        <i class="fa-solid fa-lock carops-green" aria-hidden="true"></i>
+        <strong class="fs-5">Managers only</strong>
+        <span class="fs-6">All departments</span>
+      </div>
+    </div>
+  </div>
+
+  <section class="carops-panel">
+    <header class="carops-heading">
+      <div>
+        <div class="carops-kicker">MEETING DIRECTORY</div>
+        <h2>All meeting minutes</h2>
+      </div>
+      <span class="text-muted"><%= pluralize(@filtered_count, "record") %></span>
+    </header>
+
+    <%= form_with url: meeting_minutes_path, method: :get, local: true, data: { turbo: false }, class: "row g-2 align-items-end mb-4" do |form| %>
+      <div class="col-12 col-lg-5">
+        <%= form.label :q, "Search", class: "form-label fw-semibold" %>
+        <%= form.search_field :q, value: @query, placeholder: "Meeting title or participant name", class: "form-control", style: "font-size:16px;" %>
+      </div>
+      <div class="col-7 col-lg-3">
+        <%= form.label :sort, "Sort by", class: "form-label fw-semibold" %>
+        <%= form.select :sort, options_for_select([["Latest meeting", "newest"], ["Oldest meeting", "oldest"], ["Recently added", "created"]], @sort), {}, class: "form-select", style: "font-size:16px;" %>
+      </div>
+      <div class="col-5 col-lg-2">
+        <%= form.label :per_page, "Per page", class: "form-label fw-semibold" %>
+        <%= form.select :per_page, options_for_select([10, 20, 50], @per_page), {}, class: "form-select", style: "font-size:16px;" %>
+      </div>
+      <div class="col-12 col-lg-2 d-flex flex-wrap gap-2">
+        <%= form.submit "Search", class: "btn btn-primary flex-grow-1" %>
+        <%= link_to "Reset", meeting_minutes_path, class: "btn btn-light border", data: { turbo: false } %>
+      </div>
+    <% end %>
+
+    <% if @meeting_minutes.any? %>
+      <div class="row g-3">
+        <% @meeting_minutes.each do |minute| %>
+          <div class="col-12 col-xl-6">
+            <article class="card h-100 border rounded-3 shadow-sm" style="min-width:0;">
+              <div class="card-body p-3 p-md-4">
+                <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+                  <span class="text-primary small fw-semibold"><i class="fa-regular fa-calendar me-1"></i> <%= minute.meeting_date&.strftime("%d %b %Y") || "Date not specified" %></span>
+                  <span class="text-muted small">#<%= minute.id %></span>
+                </div>
+                <h3 class="fs-5 mb-2 text-break">
+                  <%= link_to minute.display_title, meeting_minute_path(minute), class: "text-dark text-decoration-none", data: { turbo: false } %>
+                </h3>
+                <div class="text-muted mb-3 text-break">
+                  <i class="fa-solid fa-users me-1" aria-hidden="true"></i>
+                  <%= minute.participants.present? ? truncate(minute.participants.squish, length: 130) : "No participants recorded" %>
+                </div>
+                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 pt-3 border-top">
+                  <span class="text-muted small"><i class="fa-solid fa-paperclip me-1"></i> <%= pluralize(minute.attachments.size, "attachment") %></span>
+                  <%= link_to "View minutes", meeting_minute_path(minute), class: "btn btn-sm btn-outline-primary", data: { turbo: false } %>
+                </div>
+              </div>
+            </article>
+          </div>
+        <% end %>
+      </div>
+      <div class="mt-4 d-flex flex-wrap justify-content-center">
+        <%= paginate @meeting_minutes, params: { q: @query, sort: @sort, per_page: @per_page } %>
+      </div>
+    <% else %>
+      <div class="text-center py-5 text-muted">
+        <i class="fa-solid fa-clipboard-list fa-2x mb-3" aria-hidden="true"></i>
+        <h3 class="fs-5 text-dark"><%= @query.present? ? "No matching meeting minutes" : "No meeting minutes yet" %></h3>
+        <p><%= @query.present? ? "Try a different title or participant name." : "Create a meeting record to get started." %></p>
+        <% if @query.present? %>
+          <%= link_to "Clear search", meeting_minutes_path, class: "btn btn-light border", data: { turbo: false } %>
+        <% else %>
+          <%= link_to "New meeting minutes", new_meeting_minute_path, class: "btn btn-outline-primary", data: { turbo: false } %>
+        <% end %>
+      </div>
+    <% end %>
+  </section>
+</div>

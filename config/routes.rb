@@ -216,6 +216,15 @@ Rails.application.routes.draw do
     end
   end
 
+  resources :meeting_minutes, only: %i[index show new create] do
+    resources :comments, only: %i[new create]
+  end
+
+  get "meeting_minutes/:meeting_minute_id/attachments/:attachment_id",
+      to: "meeting_minutes#download_attachment", as: :meeting_minute_attachment
+  get "meeting_minutes/:meeting_minute_id/comments/:comment_id/files/:attachment_id",
+      to: "meeting_minutes#download_comment_attachment", as: :meeting_minute_comment_attachment
+
   resources :meetings do
     resources :actions, only: [:new, :create, :edit, :update, :destroy]
   end

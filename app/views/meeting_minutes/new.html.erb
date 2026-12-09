@@ -1,0 +1,21 @@
+<div class="carops pb-4">
+  <div class="mb-3">
+    <%= link_to meeting_minutes_path, class: "text-secondary text-decoration-none", data: { turbo: false } do %>
+      <i class="fa-solid fa-arrow-left me-1"></i> Meeting Minutes
+    <% end %>
+  </div>
+  <header class="carops-heading carops-page-header">
+    <div>
+      <div class="carops-kicker">MEETING MINUTES / NEW RECORD</div>
+      <h1>New meeting minutes</h1>
+      <p class="fs-6">All fields are optional. Attach any documents you want to keep with the meeting.</p>
+    </div>
+  </header>
+  <div class="row justify-content-center">
+    <div class="col-12 col-xl-9">
+      <section class="carops-panel">
+        <%= render "form", meeting_minute: @meeting_minute %>
+      </section>
+    </div>
+  </div>
+</div>
