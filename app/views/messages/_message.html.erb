@@ -10,8 +10,8 @@
 
 <article class="message-row <%= 'is-unread' unless read %>">
   <%= link_to message_path(message), class: "message-row__main" do %>
-    <div class="message-row__avatar">
-      <%= initials %>
+    <div style="color: red; font-weight: 900;">
+      <%= message.id %>
       <% unless read %><span class="message-row__unread-dot"></span><% end %>
     </div>
 

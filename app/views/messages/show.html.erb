@@ -4,8 +4,7 @@
       <%= link_to messages_path, class: "message-show__back" do %>
         <i class="fa-solid fa-arrow-left"></i> Back to messages
       <% end %>
-      <div class="message-show__eyebrow">MESSAGE CENTER · MESSAGE #<%= @message.id %></div>
-      <h1><%= @message.subject %></h1>
+      <h1><span style="font-size: 18px; color: red;">NO.<%= @message.id %></span> <%= @message.subject %></h1>
       <p>Sent by <strong><%= @message.sender.name.titleize %></strong> · <%= l(@message.created_at, format: :long) %></p>
     </div>
 
