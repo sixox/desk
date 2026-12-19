@@ -1,4 +1,7 @@
-<h2>ایجاد ماه شمسی جدید</h2>
+<div class="payroll-ui payroll-review" dir="rtl">
+<div class="payroll-review-head"><h1>ایجاد ماه شمسی جدید</h1><%= link_to "بازگشت", salary_admin_path, class: "btn btn-outline-light btn-sm" %></div>
+<div class="card"><div class="card-body">
+<% if @shamsi_month.errors.any? %><div class="alert alert-danger"><%= @shamsi_month.errors.full_messages.to_sentence %></div><% end %>
 
 <%= form_with model: @shamsi_month, url: shamsi_months_path do |f| %>
   <div class="mb-3">
@@ -23,3 +26,5 @@
 
   <%= f.submit "ایجاد", class: "btn btn-primary" %>
 <% end %>
+
+</div></div></div>

@@ -1,24 +1,24 @@
 <!-- app/views/shamsi_months/edit_day_offs.html.erb -->
 
-<div class="container py-4">
-  <div class="d-flex flex-wrap align-items-center justify-content-between mb-3">
+<div class="payroll-ui payroll-review" dir="rtl">
+  <div class="payroll-review-head">
     <div>
-      <h3 class="mb-1"><%= @shamsi_month.name %></h3>
-      <div class="text-muted small">
+      <h1>تقویم ماه · <%= @shamsi_month.name %></h1>
+      <div class="payroll-eyebrow">
         <%= @shamsi_month.start_at.to_date %> → <%= @shamsi_month.end_at.to_date %>
       </div>
     </div>
 
     <div class="d-flex gap-2">
-      <%= link_to "Back", salary_admin_path, class: "btn btn-outline-secondary" %>
-      <%= submit_tag "Save", form: "month-days-form", class: "btn btn-success" %>
+      <%= link_to "بازگشت", salary_admin_path(month_id: @shamsi_month.id), class: "btn btn-outline-light" %>
+      <%= submit_tag "ذخیره", form: "month-days-form", class: "btn btn-success" %>
     </div>
   </div>
 
   <div class="card shadow-sm">
     <div class="card-header d-flex align-items-center justify-content-between">
-      <strong>Month Days</strong>
-      <span class="badge text-bg-secondary"><%= @date_range.size %> days</span>
+      <strong>روزهای ماه</strong>
+      <span class="badge text-bg-secondary"><%= @date_range.size %> روز</span>
     </div>
 
     <div class="card-body p-0">
@@ -30,10 +30,10 @@
           <table class="table table-hover table-striped align-middle mb-0">
             <thead class="table-light">
               <tr>
-                <th style="width: 120px;" class="text-center">Day #</th>
-                <th>Day name</th>
-                <th style="width: 120px;" class="text-center">Off</th>
-                <th style="width: 140px;" class="text-center">Remote</th>
+                <th style="width: 120px;" class="text-center">روز</th>
+                <th>تاریخ</th>
+                <th style="width: 120px;" class="text-center">تعطیل</th>
+                <th style="width: 140px;" class="text-center">دورکاری</th>
               </tr>
             </thead>
 
@@ -41,12 +41,12 @@
               <% @date_range.each_with_index do |date, i| %>
                 <% day_no = i + 1 %>
                 <tr>
-                  <td class="text-center fw-semibold"><%= day_no.ordinalize %> <%= @shamsi_month.name %></td>
+                  <td class="text-center fw-semibold"><%= day_no %> <%= @shamsi_month.name %></td>
 
                   <td class="text-muted">
                     <%# If you already have a helper for weekday name, use it here.
                         Otherwise this shows weekday in current locale. %>
-                    <%= date.strftime("%A") %>
+                    <%= %w[یکشنبه دوشنبه سه‌شنبه چهارشنبه پنجشنبه جمعه شنبه][date.wday] %>
                     <span class="ms-2 small text-secondary">(<%= date %>)</span>
                   </td>
 

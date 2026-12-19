@@ -10,6 +10,48 @@ class SalaryArchive < ApplicationRecord
 
   validates :user_id, uniqueness: { scope: :shamsi_month_id }
 
+  # Existing archives predate the snapshot column; never reinterpret an old
+  # monthly archive as actual-hourly when someone changes their profile.
+  def effective_pay_type
+    return pay_type_snapshot if pay_type_snapshot.present?
+    legacy = user.salary_profile&.pay_type
+    legacy == "actual_hourly" ? "hourly" : (legacy || "hourly")
+  end
+
+  def actual_hourly?
+    pay_type_snapshot == "actual_hourly"
+  end
+
+  def payroll_base_amount(month_days)
+    if actual_hourly?
+      (hourly_rate.to_d * total_work_minutes.to_i / 60).round
+    else
+      ((total_salary.to_f / 30.0) * month_days).round
+    end
+  end
+
+  # Preserve the existing manual-override convention in the payslip and CSV.
+  def payroll_overtime_minutes
+    return 0 if pay_type_snapshot == "fixed"
+    manual_overtime_minutes.to_i.nonzero? || overtime_minutes.to_i
+  end
+
+  def payroll_deficit_minutes
+    return 0 if no_dificit == true || %w[fixed fixed_with_overtime actual_hourly].include?(pay_type_snapshot)
+    manual_deficit_minutes.to_i.nonzero? || deficit_minutes.to_i
+  end
+
+  def payroll_overtime_pay
+    # Legacy confirmed archives retain their original two-decimal-hour calculation.
+    return (payroll_overtime_minutes / 60.0).round(2) * hourly_rate.to_f * 1.4 if pay_type_snapshot.nil?
+    hourly_rate.to_d * payroll_overtime_minutes * BigDecimal("1.4") / 60
+  end
+
+  def payroll_deficit_deduction
+    return (payroll_deficit_minutes / 60.0).round(2) * hourly_rate.to_f if pay_type_snapshot.nil?
+    hourly_rate.to_d * payroll_deficit_minutes / 60
+  end
+
   def total_overtime_minutes_final
     (overtime_minutes.to_i + manual_overtime_minutes.to_i)
   end

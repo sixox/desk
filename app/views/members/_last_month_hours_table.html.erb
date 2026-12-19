@@ -285,7 +285,7 @@
               <td class="text-nowrap text-end">
 
                 <span class="badge text-bg-light border">
-                  <%= @fmt_hours.call(effective_deficit_minutes) %>h
+                  <%= PayrollAttendance.duration(effective_deficit_minutes) %>
                 </span>
 
               </td>
@@ -298,7 +298,7 @@
               <td class="text-nowrap text-end">
 
                 <span class="badge text-bg-light border">
-                  <%= @fmt_hours.call(day.overtime_minutes) %>h
+                  <%= PayrollAttendance.duration(day.overtime_minutes) %>
                 </span>
 
                 <% if ots.any? %>

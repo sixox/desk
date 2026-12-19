@@ -1,20 +1,9 @@
 <!-- app/views/salary_archives/payslips.html.erb -->
 
-<div class="col-lg-10 mx-auto mt-5">
-
-  <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
-
-    <div>
-      <h4 class="mb-1">
-        فیش حقوقی
-      </h4>
-
-      <div class="text-muted small">
-        ماه: <%= @shamsi_month.name %>
-      </div>
-    </div>
-
-    <div class="d-flex gap-2">
+<div class="payroll-ui payroll-review" dir="rtl">
+  <%= render "salary_archives/review_toolbar", title: "فیش‌های حقوق", count: @archives.size, accordion_id: "payslipsAcc" %>
+  <div class="d-flex flex-wrap gap-2 mb-3">
+    <div class="d-flex flex-wrap gap-2">
 
       <%= link_to(
         "Manager Review",
@@ -59,7 +48,7 @@
 
       <% user = archive.user %>
 
-      <div class="accordion-item">
+      <div class="accordion-item" data-payroll-name="<%= user&.name.presence || archive.user_id %>">
 
         <h2 class="accordion-header"
             id="hdr_ps_<%= archive.id %>">
@@ -82,6 +71,7 @@
                 <span class="badge text-bg-light border">
                   <%= @shamsi_month.name %>
                 </span>
+                <%= render "salary_archives/review_summary", archive: archive %>
 
               </div>
 

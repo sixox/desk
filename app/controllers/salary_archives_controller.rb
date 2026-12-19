@@ -25,6 +25,10 @@ class SalaryArchivesController < ApplicationController
   end
 
 def bulk_update_days
+    if @shamsi_month.finalized?
+      redirect_to manager_review_salary_archives_path(month_id: @shamsi_month.id), alert: "این ماه بسته شده است."
+      return
+    end
     allowed_user_ids =
       current_user.direct_reports.pluck(:id) | [current_user.id]
 
@@ -64,10 +68,10 @@ def bulk_update_days
         attrs ||= {}
 
         pay_type =
-          archive.user.salary_profile&.pay_type.to_s
+          archive.effective_pay_type
 
         fixed_pay_type =
-          %w[fixed fixed_with_overtime].include?(pay_type)
+          %w[fixed fixed_with_overtime actual_hourly].include?(pay_type)
 
         manual_overtime_minutes =
           hours_to_minutes(
@@ -91,7 +95,7 @@ def bulk_update_days
 
           archive.update!(
             manual_overtime_minutes:
-              manual_overtime_minutes,
+              (pay_type == "fixed" ? 0 : manual_overtime_minutes),
 
             manual_deficit_minutes: 0,
 
@@ -341,9 +345,9 @@ def bulk_update_days
           # ----------------------------------------------------------
 
           pay_type =
-            archive.user.salary_profile&.pay_type.to_s
+            archive.effective_pay_type
 
-          if %w[fixed fixed_with_overtime].include?(pay_type)
+          if %w[fixed fixed_with_overtime actual_hourly].include?(pay_type)
             archive.update!(
               manual_deficit_minutes: 0,
               no_dificit: true
@@ -354,7 +358,8 @@ def bulk_update_days
             #
             # This does NOT touch overtime.
             archive.update!(
-              deficit_minutes: 0
+              deficit_minutes: 0,
+              overtime_minutes: pay_type == "fixed" ? 0 : archive.overtime_minutes
             )
           end
         end
@@ -436,6 +441,10 @@ def bulk_update_days
 
   def hr_confirm_all
     authorize_hr_confirm!
+    if @shamsi_month.finalized?
+      redirect_to hr_review_salary_archives_path(month_id: @shamsi_month.id), alert: "این ماه بسته شده است."
+      return
+    end
 
     SalaryArchive
       .joins(user: :salary_profile)
@@ -492,6 +501,11 @@ def bulk_update_days
       return
     end
 
+    if last_month.finalized? || last_month.salary_archives.where(accounting_confirmed: true).exists?
+      redirect_to salary_admin_path(month_id: last_month.id), alert: "ماه نهایی یا تأییدشده حسابداری قابل بازسازی نیست."
+      return
+    end
+
     SalaryArchive.transaction do
       archives =
         SalaryArchive.where(
@@ -506,11 +520,8 @@ def bulk_update_days
         .delete_all
 
       archives.delete_all
+      GenerateArchivesJob.perform_now(last_month.id)
     end
-
-    GenerateArchivesJob.perform_now(
-      last_month.id
-    )
 
     redirect_to salary_admin_path,
                 notice:
@@ -649,6 +660,11 @@ def bulk_update_days
   def accounting_confirm_all
     authorize_accounting_review!
 
+    if @shamsi_month.finalized?
+      redirect_to accounting_review_salary_archives_path(month_id: @shamsi_month.id), alert: "این ماه بسته شده است."
+      return
+    end
+
     archives =
       SalaryArchive
         .where(
@@ -664,6 +680,25 @@ def bulk_update_days
       SalaryProfile
         .where(user_id: user_ids)
         .index_by(&:user_id)
+
+    # A newly selected actual-hourly profile needs a matching archive; it is
+    # unsafe to reinterpret previously generated scheduled/credited work as
+    # device-based hourly work. Rebuild the open month before confirmation.
+    mismatched = archives.any? do |archive|
+      profile = profiles_by_user_id[archive.user_id]
+      profile && (profile.actual_hourly? != archive.actual_hourly?)
+    end
+    if mismatched
+      redirect_to accounting_review_salary_archives_path(month_id: @shamsi_month.id),
+                  alert: "برای نوع پرداخت ساعتی جدید ابتدا آرشیو ماه باز را بازسازی کنید."
+      return
+    end
+
+    invalid_rate = profiles_by_user_id.values.any? { |profile| profile.actual_hourly? && profile.hourly_rate.to_d <= 0 }
+    if invalid_rate
+      redirect_to accounting_review_salary_archives_path(month_id: @shamsi_month.id), alert: "نرخ ساعتی باید بزرگ‌تر از صفر باشد."
+      return
+    end
 
     month_days =
       (
@@ -753,6 +788,7 @@ def bulk_update_days
           ).round
 
         archive.assign_attributes(
+          pay_type_snapshot: archive.pay_type_snapshot || archive.effective_pay_type,
           accounting_confirmed: true,
           accounting_confirmed_at: now,
 
@@ -815,6 +851,10 @@ def bulk_update_days
 
   def accounting_update_adjustments
     authorize_accounting_review!
+    if @shamsi_month.finalized?
+      redirect_to accounting_review_salary_archives_path(month_id: @shamsi_month.id), alert: "این ماه بسته شده است."
+      return
+    end
 
     allowed_archives =
       SalaryArchive.where(
@@ -891,9 +931,6 @@ def bulk_update_days
               .to_s.strip.presence,
 
           legal_ded_2_amount:
-            attrs[:legal_ded_2_amount].to_i,
-
-          legal_ded_2_amount:
             attrs[:legal_ded_2_amount].to_i
         )
       end
@@ -930,14 +967,6 @@ def payslips
             @shamsi_month.end_at.to_date -
             @shamsi_month.start_at.to_date
           ).to_i + 1
-
-        adjust_30_to_month =
-          lambda do |monthly_amount|
-            (
-              (monthly_amount.to_f / 30.0) *
-              month_days
-            ).round
-          end
 
         hours =
           lambda do |mins|
@@ -984,7 +1013,7 @@ def payslips
               "حقوق قانونی (UI)",
               "بیمه (۷٪) (UI)",
 
-              "حقوق مصوب (#{month_days} روز) (UI)",
+              "حقوق مصوب / کارکرد ساعتی (UI)",
               "مجموع ساعات کاری",
               "نرخ ساعتی (UI)",
               "ساعت اضافه‌کاری",
@@ -993,7 +1022,7 @@ def payslips
               "قسط وام (UI)",
               "ذخیره ۳٪ (UI)",
               "ذخیره ۶٪ (UI)",
-              "کسر کسری (ساعت × نرخ × ۲) (UI)",
+              "کسر کسری (ساعت × نرخ) (UI)",
               "افزودن اضافه‌کاری (×۱.۴) (UI)",
 
               "بیمه تکمیلی (UI)",
@@ -1061,66 +1090,16 @@ def payslips
               payment_1 =
                 legal_salary - insurance
 
-              total_salary_adj =
-                adjust_30_to_month.call(
-                  archive.total_salary.to_i
-                )
-
-              total_work_h =
-                hours.call(
-                  archive.total_work_minutes
-                )
-
-              overtime_mins =
-                if archive.manual_overtime_minutes.to_i != 0
-                  archive.manual_overtime_minutes.to_i
-                else
-                  archive.overtime_minutes.to_i
-                end
-
-              deficit_mins =
-                if archive.no_dificit == true
-                  0
-                elsif archive.manual_deficit_minutes.to_i != 0
-                  archive.manual_deficit_minutes.to_i
-                else
-                  archive.deficit_minutes.to_i
-                end
-
-              overtime_h =
-                hours.call(overtime_mins)
-
-              deficit_h =
-                hours.call(deficit_mins)
-
-              hourly_rate =
-                if archive.hourly_rate.present?
-                  archive.hourly_rate.to_f
-                else
-                  0.0
-                end
-
-              loan =
-                archive.loan_installment.to_i
-
-              fund3 =
-                archive.fund_three_percent.to_i
-
-              fund6 =
-                archive.fund_six_percent.to_i
-
-              overtime_pay =
-                overtime_h *
-                hourly_rate *
-                1.4
-
-              deficit_deduction =
-                if archive.no_dificit == true
-                  0
-                else
-                  deficit_h *
-                    hourly_rate
-                end
+              total_salary_adj = archive.payroll_base_amount(month_days)
+              total_work_h = hours.call(archive.total_work_minutes)
+              overtime_h = hours.call(archive.payroll_overtime_minutes)
+              deficit_h = hours.call(archive.payroll_deficit_minutes)
+              hourly_rate = archive.hourly_rate.to_f
+              loan = archive.loan_installment.to_i
+              fund3 = archive.fund_three_percent.to_i
+              fund6 = archive.fund_six_percent.to_i
+              overtime_pay = archive.payroll_overtime_pay
+              deficit_deduction = archive.payroll_deficit_deduction
 
               # =========================================================
               # Accounting additions / deductions
@@ -1445,7 +1424,7 @@ def payslips
     date,
     off_dates:
   )
-    return 0 if off_dates.include?(date)
+    return 0 if off_dates.include?(date) || date.friday?
 
     return 240 if date.thursday?
 
@@ -1490,13 +1469,13 @@ def payslips
       if date.thursday?
         date.in_time_zone.change(
           hour: 13,
-          min: 15,
+          min: 0,
           sec: 0
         )
       else
         date.in_time_zone.change(
           hour: 17,
-          min: 15,
+          min: 0,
           sec: 0
         )
       end
@@ -2016,24 +1995,9 @@ def payslips
         شنبه
       ]
 
-    @pay_type_by_user_id =
-      SalaryProfile
-        .where(user_id: user_ids)
-        .pluck(:user_id, :pay_type)
-        .to_h
-        .transform_values do |value|
-          {
-            "fixed" =>
-              "پرداخت ثابت",
-
-            "hourly" =>
-              "محاسبه کامل",
-
-            "fixed_with_overtime" =>
-              "ثابت + اضافه/کسری"
-          }[value.to_s] ||
-            "نامشخص"
-        end
+    @pay_type_by_user_id = @archives.transform_values do |archive|
+      SalaryProfile::PAY_TYPE_LABELS.fetch(archive.effective_pay_type, "نامشخص")
+    end
 
     @vacation_info_by_user_date =
       build_vacation_info_map(
@@ -2052,16 +2016,8 @@ def payslips
         @off_dates
       )
 
-    @fmt_hours =
-      lambda do |minutes|
-        m = minutes.to_i
-        return 0 if m <= 0
-
-        q =
-          (m / 15.0).round
-
-        q * 0.25
-      end
+    @fmt_hours = ->(minutes) { (minutes.to_i / 60.0).round(2) }
+    @fmt_manual_hours = ->(minutes) { (minutes.to_i / 15.0).round * 0.25 }
   end
 
   # ============================================================
@@ -2543,6 +2499,26 @@ def recalculate_mission_payroll_for_archives(
     date =
       day.work_date
 
+    pay_type = day.salary_archive.effective_pay_type
+    if pay_type == "fixed"
+      day.update!(overtime_minutes: 0, deficit_minutes: 0)
+      return
+    end
+
+    if pay_type == "actual_hourly"
+      metrics = PayrollAttendance.metrics(
+        date: date, first_in: day.first_in_at, last_out: day.last_out_at,
+        pay_type: pay_type, off_day: off_dates.include?(date)
+      )
+      vinfo = (vac_map[user_id] || {})[date]
+      remote = RemoteDay.find_by(user_id: user_id, date: date)
+      no_external_ot = (vinfo && vinfo[:kind] == :daily && vinfo[:confirmed] == true) ||
+                       (remote && remote.confirmed == false && !global_remote_dates.include?(date))
+      day.update!(work_minutes: metrics[:work], deficit_minutes: 0,
+                  overtime_minutes: no_external_ot ? 0 : outside_system_overtime_minutes(ot_map, user_id, date))
+      return
+    end
+
     # ------------------------------------------------------------
     # 1. DAILY CONFIRMED VACATION
     # ------------------------------------------------------------
@@ -2607,7 +2583,7 @@ def recalculate_mission_payroll_for_archives(
 
       day.update!(
         overtime_minutes: 0,
-        deficit_minutes: required
+        deficit_minutes: pay_type == "fixed_with_overtime" ? 0 : required
       )
 
       return
@@ -2664,6 +2640,7 @@ def recalculate_mission_payroll_for_archives(
       confirmed_ot_minutes
 
     day.update!(
+      work_minutes: PayrollAttendance.metrics(date: date, first_in: day.first_in_at, last_out: day.last_out_at, pay_type: pay_type, off_day: off_dates.include?(date))[:work],
       deficit_minutes:
         deficit_minutes,
 
@@ -2672,239 +2649,22 @@ def recalculate_mission_payroll_for_archives(
     )
   end
 
-  # ============================================================
-  # FLEXIBLE ATTENDANCE CALCULATION
-  #
-  # NORMAL DAY
-  #
-  # Arrival:
-  #   08:30 -> 09:15
-  #
-  # Departure:
-  #   16:30 -> 17:15
-  #
-  # Example:
-  #
-  #   10:00 -> 20:00
-  #
-  #   deficit = 45
-  #   overtime = 165
-  #
-  # THURSDAY
-  #
-  # Arrival:
-  #   08:30 -> 09:15
-  #
-  # Departure:
-  #   12:30 -> 13:15
-  #
-  # FRIDAY / OFF DAY
-  #
-  # There is NO required attendance deficit.
-  #
-  # The COMPLETE actual attendance interval is overtime.
-  #
-  # Examples:
-  #
-  #   Friday 08:30 -> 16:30
-  #   overtime = 480
-  #
-  #   Friday 10:00 -> 18:00
-  #   overtime = 480
-  #
-  #   Off day 09:00 -> 14:00
-  #   overtime = 300
-  #
-  # Confirmed OvertimeEntry is still added separately.
-  #
-  # Mission does NOT create attendance overtime.
-  # ============================================================
-
+  # Both archive generation and review use the same local-minute schedule.
   def compute_deficit_and_base_overtime_minutes(
-    day:,
-    user_id:,
-    date:,
-    off_dates:,
-    vac_map:,
-    mission_map: {},
-    vacation_intervals_map: nil
+    day:, user_id:, date:, off_dates:, vac_map:, mission_map: {}, vacation_intervals_map: nil
   )
-    # ------------------------------------------------------------
-    # Parse attendance FIRST.
-    #
-    # This must happen BEFORE checking required_minutes because
-    # Friday/off days have required_minutes = 0 but their actual
-    # attendance must still become overtime.
-    # ------------------------------------------------------------
+    pay_type = day.salary_archive.effective_pay_type
+    metrics = PayrollAttendance.metrics(
+      date: date, first_in: day.first_in_at, last_out: day.last_out_at,
+      off_day: off_dates.include?(date), pay_type: pay_type
+    )
+    base_overtime_minutes = metrics[:overtime]
+    return [0, base_overtime_minutes] if date.friday? || off_dates.include?(date) ||
+      pay_type != "hourly"
 
-    in_time = nil
-    out_time = nil
-
-    if day.first_in_at.present?
-      in_time =
-        parse_hhmm_to_time(
-          date,
-          day.first_in_at
-        )
-    end
-
-    if day.last_out_at.present?
-      out_time =
-        parse_hhmm_to_time(
-          date,
-          day.last_out_at
-        )
-    end
-
-    if out_time &&
-       in_time &&
-       out_time < in_time
-
-      # Preserve support for overnight attendance.
-      out_time += 1.day
-    end
-
-    # ------------------------------------------------------------
-    # FRIDAY / OFF DAY
-    #
-    # Complete actual attendance is overtime.
-    #
-    # IMPORTANT:
-    # We do NOT use the flexible 17:15 boundary here.
-    #
-    # Friday:
-    #   08:30 -> 16:30 = 480 OT
-    #
-    # Off day:
-    #   10:00 -> 18:00 = 480 OT
-    #
-    # There is no attendance deficit.
-    # ------------------------------------------------------------
-
-    if off_dates.include?(date) ||
-       date.friday?
-
-      base_overtime_minutes = 0
-
-      if in_time.present? &&
-         out_time.present?
-
-        base_overtime_minutes =
-          interval_minutes(
-            in_time,
-            out_time
-          )
-      end
-
-      # No required attendance on these days.
-      #
-      # Any actual attendance is overtime.
-      #
-      # Manual adjustment remains an additional working-time
-      # credit, but there is no deficit to reduce here.
-      return [
-        0,
-        base_overtime_minutes
-      ]
-    end
-
-    # ------------------------------------------------------------
-    # NORMAL / THURSDAY REQUIRED TIME
-    # ------------------------------------------------------------
-
-    required_minutes =
-      required_minutes_for(
-        date,
-        off_dates: off_dates
-      )
-
-    return [0, 0] if required_minutes <= 0
-
-    # ------------------------------------------------------------
-    # FLEXIBLE BOUNDARIES
-    # ------------------------------------------------------------
-
-    arrival_start,
-      arrival_flexible_end,
-      departure_start,
-      departure_flexible_end =
-      attendance_boundaries_for(date)
-
-    # ------------------------------------------------------------
-    # ATTENDANCE DEFICIT
-    # ------------------------------------------------------------
-
-    attendance_deficit_intervals = []
-
-    if in_time.present? && out_time.present?
-
-      # ----------------------------------------
-      # Late arrival
-      #
-      # 09:15 is the end of flexibility.
-      # After that every minute is deficit.
-      # ----------------------------------------
-
-      if in_time > arrival_flexible_end
-        attendance_deficit_intervals << [
-          arrival_flexible_end,
-          in_time
-        ]
-      end
-
-      # ----------------------------------------
-      # Early departure
-      #
-      # 16:30 normal
-      # 12:30 Thursday
-      #
-      # Before this point is deficit.
-      # ----------------------------------------
-
-      if out_time < departure_start
-        attendance_deficit_intervals << [
-          out_time,
-          departure_start
-        ]
-      end
-
-    else
-      # No complete attendance.
-      #
-      # Credit can still come from confirmed
-      # vacation or mission below.
-      # ----------------------------------------------------------
-
-      attendance_deficit_intervals << [
-        arrival_flexible_end,
-        departure_start
-      ]
-    end
-
-    # ------------------------------------------------------------
-    # ATTENDANCE OVERTIME
-    #
-    # Only time after 17:15 / 13:15 counts as normal attendance OT.
-    #
-    # Example:
-    #
-    # 10:00 -> 20:00
-    #
-    # 20:00 - 17:15 = 165 OT
-    #
-    # The 45-minute late arrival deficit remains independent.
-    # ------------------------------------------------------------
-
-    base_overtime_minutes = 0
-
-    if out_time.present? &&
-       out_time > departure_flexible_end
-
-      base_overtime_minutes =
-        interval_minutes(
-          departure_flexible_end,
-          out_time
-        )
+    midnight = date.in_time_zone.beginning_of_day
+    attendance_deficit_intervals = metrics[:deficit_intervals].map do |from, to|
+      [midnight + from.minutes, midnight + to.minutes]
     end
 
     # ------------------------------------------------------------
@@ -2922,32 +2682,12 @@ def recalculate_mission_payroll_for_archives(
       vinfo[:confirmed] == true
 
     if hourly_confirmed
-      vacation_intervals =
-        (
-          vacation_intervals_map[user_id] || {}
-        )[date] || []
-
-      vacation_working_intervals_for(
-        vacation_intervals,
-        date
-      ).each do |interval|
-
-        coverage_intervals << interval
-      end
+      vacation_intervals = ((vacation_intervals_map || {})[user_id] || {})[date] || []
+      coverage_intervals.concat(vacation_intervals.reject { |item| item == :daily })
     end
 
-    missions =
-      (
-        mission_map[user_id] || {}
-      )[date] || []
-
-    mission_working_intervals_for(
-      missions,
-      date
-    ).each do |interval|
-
-      coverage_intervals << interval
-    end
+    missions = (mission_map[user_id] || {})[date] || []
+    coverage_intervals.concat(missions.map { |mission| [mission.start_at, mission.end_at] })
 
     # ------------------------------------------------------------
     # RAW DEFICIT

@@ -1,23 +1,8 @@
 <!-- app/views/salary_archives/manager_review.html.erb -->
 
-<div class="container-fluid">
-  <div class="col-12 col-xxl-10 mx-auto mt-4">
-
-    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-      <div>
-        <h4 class="mb-1">بررسی مدیر — <%= @shamsi_month.name %></h4>
-        <div class="text-muted small">
-          جمعه‌ها و تعطیلات با رنگ قرمز، مرخصی با زرد، دورکاری با آبی نمایش داده می‌شود.
-        </div>
-      </div>
-
-      <div class="d-flex gap-2">
-        <a class="btn btn-outline-secondary btn-sm" href="javascript:window.location.reload()">
-          تازه‌سازی
-        </a>
-      </div>
-    </div>
-
+<div class="payroll-ui payroll-review" dir="rtl">
+  <div>
+    <%= render "salary_archives/review_toolbar", title: "بررسی مدیر", count: @archives.size, accordion_id: "mgrReviewAcc" %>
     <%= form_with url: bulk_update_days_salary_archives_path(month_id: @shamsi_month.id), method: :patch do %>
 
       <div class="accordion shadow-sm" id="mgrReviewAcc">
@@ -29,7 +14,7 @@
           <% pay_type_label = @pay_type_by_user_id[user.id] || "نامشخص" %>
           <% confirmed_badge = archive.manager_confirmed_at.present? ? "تایید مدیر دپارتمان شده" : "پیش‌نویس" %>
 
-          <div class="accordion-item">
+          <div class="accordion-item" data-payroll-name="<%= user&.name.presence || archive.user_id %>">
 
             <h2 class="accordion-header" id="hdr_<%= user.id %>">
               <button class="accordion-button collapsed py-2"
@@ -48,6 +33,7 @@
                     <span class="badge text-bg-light border">
                       <%= pay_type_label %>
                     </span>
+                    <%= render "salary_archives/review_summary", archive: archive %>
                   </div>
 
                   <span class="badge <%= archive.manager_confirmed_at.present? ? "text-bg-success" : "text-bg-secondary" %>">
@@ -68,7 +54,7 @@
                 <div class="card border-0 shadow-sm">
                   <div class="card-body p-0">
 
-                    <div class="table-responsive">
+                    <div class="table-responsive payroll-daily-scroll">
                       <table class="table table-sm table-hover table-bordered align-middle mb-0"
                              style="font-size: .875rem;">
 
@@ -77,6 +63,7 @@
                             <th class="text-nowrap" style="width: 110px;">روز ماه</th>
                             <th class="text-nowrap" style="width: 120px;">ورود</th>
                             <th class="text-nowrap" style="width: 120px;">خروج</th>
+                      <th class="text-nowrap text-end">کارکرد</th>
 
                             <th class="text-nowrap text-end" style="width: 120px;">
                               کسری
@@ -239,8 +226,14 @@
                               </td>
 
                               <td class="text-end text-nowrap">
+                                <span class="payroll-time"><%= PayrollAttendance.duration(day.work_minutes) %></span>
+                                <% if archive.actual_hourly? && (day.first_in_at.present? != day.last_out_at.present?) %>
+                                  <span class="badge text-bg-warning d-block mt-1">تردد ناقص</span>
+                                <% end %>
+                              </td>
+                              <td class="text-end text-nowrap">
                                 <div class="form-control form-control-sm bg-light border-0 text-end">
-                                  <%= @fmt_hours.call(day.deficit_minutes) %>
+                                  <span class="payroll-time payroll-negative"><%= PayrollAttendance.duration(day.deficit_minutes) %></span>
                                 </div>
 
                                 <%= hidden_field_tag(
@@ -251,7 +244,7 @@
 
                               <td class="text-end text-nowrap">
                                 <div class="form-control form-control-sm bg-light border-0 text-end">
-                                  <%= @fmt_hours.call(base_overtime_minutes) %>
+                                  <span class="payroll-time payroll-positive"><%= PayrollAttendance.duration(day.overtime_minutes) %></span>
                                 </div>
 
                                 <%= hidden_field_tag(
@@ -372,7 +365,7 @@
 
                                 <% else %>
                                   <span class="text-muted small">—</span>
-                                <% end % %>
+                                <% end %>
                               </td>
 
                               <td class="text-nowrap">
@@ -544,8 +537,9 @@
 
                         <%= number_field_tag(
                           "archives[#{archive.id}][manual_overtime_hours]",
-                          @fmt_hours.call(archive.manual_overtime_minutes),
+                          @fmt_manual_hours.call(archive.manual_overtime_minutes),
                           step: 0.25,
+                          disabled: archive.effective_pay_type == "fixed",
                           min: 0,
                           class: "form-control form-control-sm text-end"
                         ) %>
@@ -558,8 +552,9 @@
 
                         <%= number_field_tag(
                           "archives[#{archive.id}][manual_deficit_hours]",
-                          @fmt_hours.call(archive.manual_deficit_minutes),
+                          @fmt_manual_hours.call(archive.manual_deficit_minutes),
                           step: 0.25,
+                          disabled: archive.effective_pay_type != "hourly",
                           min: 0,
                           class: "form-control form-control-sm text-end"
                         ) %>
@@ -589,25 +584,25 @@
 
                       <span class="badge text-bg-light border">
                         جمع کسری سیستم:
-                        <%= @fmt_hours.call(archive.deficit_minutes) %>
+                        <span class="payroll-time"><%= PayrollAttendance.duration(archive.deficit_minutes) %></span>
                         ساعت
                       </span>
 
                       <span class="badge text-bg-light border">
                         جمع اضافه‌کاری سیستم:
-                        <%= @fmt_hours.call(archive.overtime_minutes) %>
+                        <span class="payroll-time"><%= PayrollAttendance.duration(archive.overtime_minutes) %></span>
                         ساعت
                       </span>
 
                       <span class="badge text-bg-light border">
                         کسری دستی:
-                        <%= @fmt_hours.call(archive.manual_deficit_minutes) %>
+                        <span class="payroll-time"><%= PayrollAttendance.duration(archive.manual_deficit_minutes) %></span>
                         ساعت
                       </span>
 
                       <span class="badge text-bg-light border">
                         اضافه‌کاری دستی:
-                        <%= @fmt_hours.call(archive.manual_overtime_minutes) %>
+                        <span class="payroll-time"><%= PayrollAttendance.duration(archive.manual_overtime_minutes) %></span>
                         ساعت
                       </span>
 
@@ -626,15 +621,17 @@
 
       <%= hidden_field_tag :final_confirm, "0" %>
 
-      <div class="mt-3 d-flex flex-wrap gap-2">
+      <div class="payroll-savebar mt-3 d-flex flex-wrap gap-2">
 
         <%= submit_tag(
           "ذخیره تغییرات",
+          disabled: @shamsi_month.finalized?,
           class: "btn btn-primary btn-sm px-4"
         ) %>
 
         <%= submit_tag(
           "ذخیره و تأیید نهایی",
+          disabled: @shamsi_month.finalized?,
           name: "final_confirm",
           value: "1",
           class: "btn btn-success btn-sm px-4"

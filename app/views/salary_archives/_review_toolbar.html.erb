@@ -1,0 +1,18 @@
+<div class="payroll-review-head">
+  <div>
+    <%= link_to salary_admin_path(month_id: @shamsi_month.id), class: "payroll-eyebrow" do %>
+      <i class="bi bi-arrow-right"></i> مدیریت حقوق
+    <% end %>
+    <h1><%= title %></h1>
+    <span class="payroll-eyebrow mb-0"><%= @shamsi_month.name %> · <%= @shamsi_month.finalized? ? "ماه بسته شده" : "ماه باز" %></span>
+  </div>
+  <div class="payroll-month-meta">
+    <span class="payroll-state <%= @shamsi_month.finalized? ? "is-complete" : "is-open" %>"><%= count %> کارمند</span>
+    <%= link_to "بازگشت به داشبورد", salary_admin_path(month_id: @shamsi_month.id), class: "btn btn-sm btn-outline-light" %>
+  </div>
+</div>
+<div class="payroll-review-tools">
+  <input type="search" class="payroll-search" placeholder="جستجوی نام کارمند…" aria-label="جستجوی کارمند"
+    oninput="var q=this.value.trim().toLocaleLowerCase(); var list=document.getElementById('<%= accordion_id %>'); if(list){Array.from(list.children).forEach(function(item){if(item.dataset.payrollName !== undefined){item.hidden=!item.dataset.payrollName.toLocaleLowerCase().includes(q);}});}">
+  <span>کارکرد و کسری / اضافه‌کاری: ساعت و دقیقه (HH:MM)</span>
+</div>

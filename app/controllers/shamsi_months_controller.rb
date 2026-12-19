@@ -39,7 +39,7 @@ class ShamsiMonthsController < ApplicationController
       ShamsiMonthRemoteDay.find_or_create_by(shamsi_month: @shamsi_month, day: day)
     end
 
-    redirect_to salary_admin_path, notice: "روزهای تعطیل و دورکاری ماه ذخیره شد."
+    redirect_to salary_admin_path(month_id: @shamsi_month.id), notice: "روزهای تعطیل و دورکاری ماه ذخیره شد."
   end
 
   private

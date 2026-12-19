@@ -1,17 +1,7 @@
 <!-- app/views/salary_archives/accounting_review.html.erb -->
 
-<div class="col-lg-10 mx-auto mt-5">
-
-  <h4 class="mb-3">
-    بررسی حسابداری — <%= @shamsi_month.name %>
-
-    <% if @shamsi_month.finalized == true %>
-      <small class="text-muted fs-6">
-        (فیش صادر شده و امکان ویرایش ندارد)
-      </small>
-    <% end %>
-  </h4>
-
+<div class="payroll-ui payroll-review" dir="rtl">
+  <%= render "salary_archives/review_toolbar", title: "بررسی حسابداری", count: @archives.size, accordion_id: "accountingReviewAcc" %>
   <div class="d-flex flex-wrap gap-2 mb-3">
 
     <%= link_to(
@@ -63,6 +53,7 @@
     <div class="d-flex justify-content-end mb-3">
       <%= submit_tag(
         "ذخیره آیتم‌های حسابداری",
+          disabled: @shamsi_month.finalized?,
         class: "btn btn-success btn-sm"
       ) %>
     </div>
@@ -102,7 +93,7 @@
                "text-bg-dark" :
                "text-bg-secondary" %>
 
-        <div class="accordion-item">
+        <div class="accordion-item" data-payroll-name="<%= user&.name.presence || archive.user_id %>">
 
           <h2 class="accordion-header" id="hdr_acc_<%= user.id %>">
 
@@ -124,6 +115,7 @@
                   <span class="badge text-bg-light border">
                     <%= pay_type_label %>
                   </span>
+                    <%= render "salary_archives/review_summary", archive: archive %>
 
                 </div>
 
@@ -156,6 +148,19 @@
 
             <div class="accordion-body p-2">
 
+              <% if archive.actual_hourly? %>
+                <% rate = archive.accounting_confirmed? ? archive.hourly_rate : user.salary_profile.hourly_rate %>
+                <div class="payroll-hourly-preview mb-2">
+                  <strong>حقوق کارکرد واقعی</strong>
+                  <span><span class="payroll-time"><%= PayrollAttendance.duration(archive.total_work_minutes) %></span> ساعت × <%= number_with_delimiter(rate.to_d) %> ریال/ساعت</span>
+                  <strong><%= number_with_delimiter((rate.to_d * archive.total_work_minutes.to_i / 60).round) %> ریال</strong>
+                </div>
+              <% end %>
+              <details class="payroll-adjustments mb-3">
+                <summary>افزایش‌ها و کسورات حسابداری
+                  <span><%= number_with_delimiter(archive.accounting_additions_total) %> + / <%= number_with_delimiter(archive.accounting_deductions_total) %> −</span>
+                </summary>
+                <div class="pt-2">
               <!-- PART 1 -->
 
               <div class="card mb-3">
@@ -484,9 +489,12 @@
 
               </div>
 
+                </div>
+              </details>
+
               <!-- DAILY TABLE -->
 
-              <div class="table-responsive">
+              <div class="table-responsive payroll-daily-scroll">
 
                 <table class="table table-sm table-bordered align-middle mb-2">
 
@@ -505,13 +513,14 @@
                       <th class="text-nowrap">
                         خروج
                       </th>
+                      <th class="text-nowrap text-end">کارکرد</th>
 
                       <th class="text-nowrap text-end">
-                        کسری (ساعت)
+                        کسری (HH:MM)
                       </th>
 
                       <th class="text-nowrap text-end">
-                        اضافه‌کاری (ساعت)
+                        اضافه‌کاری (HH:MM)
                       </th>
 
                       <th class="text-nowrap text-end">
@@ -668,9 +677,15 @@
                         </td>
 
                         <td class="text-end text-nowrap">
+                                <span class="payroll-time"><%= PayrollAttendance.duration(day.work_minutes) %></span>
+                                <% if archive.actual_hourly? && (day.first_in_at.present? != day.last_out_at.present?) %>
+                                  <span class="badge text-bg-warning d-block mt-1">تردد ناقص</span>
+                                <% end %>
+                              </td>
+                              <td class="text-end text-nowrap">
 
                           <span class="badge text-bg-light border">
-                            <%= @fmt_hours.call(day.deficit_minutes) %>
+                            <span class="payroll-time payroll-negative"><%= PayrollAttendance.duration(day.deficit_minutes) %></span>
                           </span>
 
                         </td>
@@ -680,7 +695,7 @@
                           <div class="d-flex flex-column align-items-end gap-1">
 
                             <span class="badge text-bg-light border">
-                              <%= @fmt_hours.call(base_overtime_minutes) %>
+                              <span class="payroll-time payroll-positive"><%= PayrollAttendance.duration(day.overtime_minutes) %></span>
                             </span>
 
                             <% if inside_list.any? %>
@@ -858,25 +873,25 @@
 
                 <span class="badge text-bg-light border">
                   جمع کسری:
-                  <%= @fmt_hours.call(archive.deficit_minutes) %>
+                  <span class="payroll-time"><%= PayrollAttendance.duration(archive.deficit_minutes) %></span>
                   ساعت
                 </span>
 
                 <span class="badge text-bg-light border">
                   جمع اضافه‌کاری:
-                  <%= @fmt_hours.call(archive.overtime_minutes) %>
+                  <span class="payroll-time"><%= PayrollAttendance.duration(archive.overtime_minutes) %></span>
                   ساعت
                 </span>
 
                 <span class="badge text-bg-light border">
                   کسری دستی:
-                  <%= @fmt_hours.call(archive.manual_deficit_minutes) %>
+                  <span class="payroll-time"><%= PayrollAttendance.duration(archive.manual_deficit_minutes) %></span>
                   ساعت
                 </span>
 
                 <span class="badge text-bg-light border">
                   اضافه‌کاری دستی:
-                  <%= @fmt_hours.call(archive.manual_overtime_minutes) %>
+                  <span class="payroll-time"><%= PayrollAttendance.duration(archive.manual_overtime_minutes) %></span>
                   ساعت
                 </span>
 
@@ -900,9 +915,10 @@
 
     </div>
 
-    <div class="d-flex justify-content-end mt-3">
+    <div class="payroll-savebar d-flex justify-content-end mt-3">
       <%= submit_tag(
         "ذخیره آیتم‌های حسابداری",
+          disabled: @shamsi_month.finalized?,
         class: "btn btn-success btn-sm"
       ) %>
     </div>

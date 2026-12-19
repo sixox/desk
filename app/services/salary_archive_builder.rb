@@ -1,6 +1,4 @@
 class SalaryArchiveBuilder
-  FLEX_START  = "08:30"
-  FLEX_END    = "09:15"
   NORMAL_MIN  = 8 * 60
   THU_MIN     = 4 * 60
   MONTHLY_DEFICIT_THRESHOLD = 60
@@ -19,45 +17,42 @@ class SalaryArchiveBuilder
   end
 
   def build!
-    archive = SalaryArchive.find_or_initialize_by(user: @user, shamsi_month: @month)
-    archive.status ||= :draft
-    return archive if archive.persisted? && archive.confirmed?
+    SalaryArchive.transaction do
+      archive = SalaryArchive.find_or_initialize_by(user: @user, shamsi_month: @month)
+      archive.status ||= :draft
+      next archive if @month.finalized? || (archive.persisted? && (archive.confirmed? || archive.accounting_confirmed?))
 
-    archive.days.destroy_all if archive.persisted?
+      previous_pay_type = archive.pay_type_snapshot
+      archive.pay_type_snapshot = @profile.pay_type
+      archive.days.destroy_all if archive.persisted?
 
-    rows =
-      if @profile.pay_type == "fixed"
-        compute_days_fixed
-      else
-        compute_days_with_logs
+      rows = @profile.fixed? ? compute_days_fixed : compute_days_with_logs
+      rows.each { |row| archive.days.build(row) }
+
+      archive.total_work_minutes = rows.sum { |row| row[:work_minutes].to_i }
+      archive.overtime_minutes = rows.sum { |row| row[:overtime_minutes].to_i }
+      archive.deficit_minutes = rows.sum { |row| row[:deficit_minutes].to_i }
+      if !@profile.hourly?
+        archive.no_dificit = true
+        archive.manual_deficit_minutes = 0
+      elsif previous_pay_type.present? && previous_pay_type != @profile.pay_type
+        archive.no_dificit = false
       end
+      archive.manual_overtime_minutes = 0 if @profile.fixed?
 
-    total_work = total_ot = total_def = 0
-
-    rows.each do |row|
-      archive.days.build(row)
-      total_work += row[:work_minutes].to_i
-      total_ot   += row[:overtime_minutes].to_i
-      total_def  += row[:deficit_minutes].to_i
+      salary_total = @profile.total_salary.to_i
+      hourly_wage = if @profile.actual_hourly? || salary_total.zero?
+                      @profile.hourly_rate.to_f
+                    else
+                      salary_total / 192.0
+                    end
+      archive.bonus = (archive.total_overtime_minutes_final / 60.0 * hourly_wage * 1.4).round(2)
+      penalty_minutes = archive.total_deficit_minutes_final
+      penalty_minutes = 0 if penalty_minutes <= MONTHLY_DEFICIT_THRESHOLD
+      archive.penalty = (penalty_minutes / 60.0 * hourly_wage).round(2)
+      archive.save!
+      archive
     end
-
-    archive.total_work_minutes = total_work
-    archive.overtime_minutes   = total_ot
-    archive.deficit_minutes    = total_def
-
-    salary_total = @profile.total_salary.to_i
-    hourly_wage  = salary_total.zero? ? @profile.hourly_rate.to_f : salary_total / 192.0
-
-    archive.bonus =
-      ((archive.total_overtime_minutes_final / 60.0) * hourly_wage * 1.4).round(2)
-
-    penalty_minutes = archive.total_deficit_minutes_final
-    penalty_minutes = 0 if penalty_minutes <= MONTHLY_DEFICIT_THRESHOLD
-    archive.penalty =
-      ((penalty_minutes / 60.0) * hourly_wage).round(2)
-
-    archive.save!
-    archive
   end
 
   private
@@ -65,57 +60,14 @@ class SalaryArchiveBuilder
   # --- WDMS action_time (NO timezone, NO conversion) ---
   def action_time_local(tx)
     raw = tx.raw_payload.is_a?(String) ? JSON.parse(tx.raw_payload) : tx.raw_payload
-    Time.strptime(raw["action_time"], "%Y-%m-%d %H:%M:%S")
-  end
-
-  # manual times for date (entry+exit)
-  def manual_times_for(date)
-    list = @manual_by_date[date] || []
-    list.map(&:occurred_at).compact
+    Time.strptime(raw.fetch("action_time"), "%Y-%m-%d %H:%M:%S")
   end
 
   def compute_days_fixed
     rows = []
-
     each_month_day do |date|
-      # ✅ OFF DAY: if user has entrance/exit (manual only for fixed), count as overtime
-      if off_day?(date)
-        times = manual_times_for(date).sort
-        if times.size >= 2
-          first_in = times.first
-          last_out = times.last
-          worked = ((last_out - first_in) / 60).round
-          worked = 0 if worked < 0
-
-          rows << base_row(date).merge(
-            first_in_at: first_in.strftime("%H:%M"),
-            last_out_at: last_out.strftime("%H:%M"),
-            overtime_minutes: worked,
-            deficit_minutes: 0,
-            work_minutes: 0,
-            note: "اضافه‌کاری روز تعطیل"
-          )
-        else
-          rows << base_row(date) # normal off day
-        end
-        next
-      end
-
-      remote = @user.remote_days.find_by(date: date)
-      req = required_minutes_for(date)
-
-      if remote
-        if remote.confirmed == false
-          rows << base_row(date).merge(deficit_minutes: req, note: "غیبت (رد Remote)")
-        else
-          rows << base_row(date).merge(work_minutes: req, note: "Remote")
-        end
-        next
-      end
-
-      rows << base_row(date).merge(work_minutes: req)
+      rows << base_row(date).merge(work_minutes: off_day?(date) ? 0 : required_minutes_for(date))
     end
-
     rows
   end
 
@@ -129,107 +81,68 @@ class SalaryArchiveBuilder
                            .select { |t| in_month?(action_time_local(t)) }
     end
 
-    # Combine WDMS + manual
-    combined_by_date = Hash.new { |h, k| h[k] = [] }
-
-    txs.each do |t|
-      d = action_time_local(t).to_date
-      combined_by_date[d] << action_time_local(t)
-    end
-
-    @manual_entries.each do |m|
-      d = m.occurred_at.to_date
-      combined_by_date[d] << m.occurred_at
+    # Compare local wall-clock times; preserve the manager review's explicit
+    # manual entry/exit override instead of treating overrides as extra punches.
+    device_by_date = Hash.new { |h, k| h[k] = [] }
+    txs.each do |tx|
+      time = action_time_local(tx)
+      device_by_date[time.to_date] << time.strftime("%H:%M")
     end
 
     each_month_day do |date|
-      times = (combined_by_date[date] || []).compact.sort
+      clocks = device_by_date[date].sort
+      manual = @manual_by_date.fetch(date, [])
+      manual_in = manual.find(&:is_entry)&.occurred_at&.strftime("%H:%M")
+      manual_out = manual.find { |entry| !entry.is_entry }&.occurred_at&.strftime("%H:%M")
+      first_in = manual_in || clocks.first
+      last_out = manual_out || (clocks.size >= 2 ? clocks.last : nil)
+      # A single device punch plus a manual entry can form a complete pair.
+      if clocks.size == 1 && manual_in && !manual_out && clocks.first > manual_in
+        last_out = clocks.first
+      end
 
-      # ✅ OFF DAY: if has entrance, count as overtime
+      metrics = PayrollAttendance.metrics(
+        date: date, first_in: first_in, last_out: last_out,
+        off_day: off_day?(date), pay_type: @profile.pay_type
+      )
+
+      # Actual-hourly base pay always uses recorded presence; it never
+      # receives invented scheduled hours or separate attendance overtime.
+      if @profile.actual_hourly?
+        rows << base_row(date).merge(first_in_at: first_in, last_out_at: last_out,
+                                      work_minutes: metrics[:work])
+        next
+      end
+
       if off_day?(date)
-        if times.size >= 2
-          first_in = times.first
-          last_out = times.last
-          worked = ((last_out - first_in) / 60).round
-          worked = 0 if worked < 0
-
-          rows << base_row(date).merge(
-            first_in_at: first_in.strftime("%H:%M"),
-            last_out_at: last_out.strftime("%H:%M"),
-            overtime_minutes: worked,
-            deficit_minutes: 0,
-            work_minutes: 0,
-            note: "اضافه‌کاری روز تعطیل"
-          )
-        else
-          rows << base_row(date) # normal off day
-        end
+        rows << base_row(date).merge(
+          first_in_at: first_in, last_out_at: last_out,
+          overtime_minutes: metrics[:overtime], work_minutes: metrics[:work],
+          note: metrics[:overtime].positive? ? "اضافه‌کاری روز تعطیل" : nil
+        )
         next
       end
 
       remote = @user.remote_days.find_by(date: date)
-      req = required_minutes_for(date)
-
       if remote
-        if remote.confirmed == false
-          rows << base_row(date).merge(deficit_minutes: req, note: "غیبت (رد Remote)")
-        else
-          rows << base_row(date).merge(work_minutes: req, note: "Remote")
-        end
+        rejected = remote.confirmed == false
+        rows << base_row(date).merge(
+          work_minutes: rejected ? 0 : required_minutes_for(date),
+          deficit_minutes: rejected && @profile.hourly? ? required_minutes_for(date) : 0,
+          note: rejected ? "غیبت (رد Remote)" : "Remote"
+        )
         next
       end
-
-      if times.size < 2
-        rows << base_row(date).merge(deficit_minutes: req, note: "غیبت")
-        next
-      end
-
-      first_in = times.first
-      last_out = times.last
-      metrics  = compute_day_metrics(date, first_in, last_out)
 
       rows << base_row(date).merge(
-        first_in_at: first_in.strftime("%H:%M"),
-        last_out_at: last_out.strftime("%H:%M"),
-        work_minutes: metrics[:work],
-        overtime_minutes: metrics[:overtime],
-        deficit_minutes: metrics[:deficit]
+        first_in_at: first_in, last_out_at: last_out,
+        work_minutes: metrics[:work], overtime_minutes: metrics[:overtime],
+        deficit_minutes: metrics[:deficit],
+        note: (!first_in || !last_out) && @profile.hourly? ? "غیبت" : nil
       )
     end
 
     rows
-  end
-
-  def compute_day_metrics(date, first_in, last_out)
-    return blank_metrics if last_out <= first_in
-
-    flex_start = Time.strptime("#{date} #{FLEX_START}", "%Y-%m-%d %H:%M")
-    flex_end   = Time.strptime("#{date} #{FLEX_END}", "%Y-%m-%d %H:%M")
-    req        = required_minutes_for(date)
-
-    basis_in =
-      if first_in < flex_start then flex_start
-      elsif first_in > flex_end then flex_end
-      else first_in
-      end
-
-    expected_out =
-      first_in > flex_end ? fixed_out(date) : basis_in + req.minutes
-
-    work     = ((last_out - first_in) / 60).round
-    deficit  =
-      [((first_in - flex_end) / 60).round, 0].max +
-      [((expected_out - last_out) / 60).round, 0].max
-
-    overtime =
-      [((flex_start - first_in) / 60).round, 0].max +
-      [((last_out - expected_out) / 60).round, 0].max
-
-    { work: work, deficit: deficit, overtime: overtime }
-  end
-
-  def fixed_out(date)
-    Time.strptime("#{date} #{date.thursday? ? '13:15' : '17:15'}", "%Y-%m-%d %H:%M")
   end
 
   def base_row(date)
@@ -245,10 +158,6 @@ class SalaryArchiveBuilder
     }
   end
 
-  def blank_metrics
-    { work: 0, deficit: 0, overtime: 0 }
-  end
-
   def required_minutes_for(date)
     date.thursday? ? THU_MIN : NORMAL_MIN
   end
@@ -262,6 +171,7 @@ class SalaryArchiveBuilder
   end
 
   def in_month?(time)
+    return false unless time
     d = time.to_date
     d >= @month.start_at.to_date && d <= @month.end_at.to_date
   end

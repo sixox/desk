@@ -7,11 +7,6 @@
   month_days =
     (shamsi_month.end_at.to_date - shamsi_month.start_at.to_date).to_i + 1
 
-  adjust_30_to_month =
-    ->(monthly_amount) {
-      ((monthly_amount.to_f / 30.0) * month_days).round
-    }
-
   base_salary   = archive.seniority_base.to_i
   paye_sanavat  = archive.monthly_seniority_base.to_i
 
@@ -71,49 +66,16 @@
       legal_ded_total
     )
 
-  total_salary_adj =
-    adjust_30_to_month.call(archive.total_salary.to_i)
-
-  total_work_h =
-    hours.call(archive.total_work_minutes)
-
-  overtime_mins =
-    archive.manual_overtime_minutes.to_i != 0 ?
-      archive.manual_overtime_minutes.to_i :
-      archive.overtime_minutes.to_i
-
-  deficit_mins =
-    if archive.no_dificit == true
-      0
-    else
-      archive.manual_deficit_minutes.to_i != 0 ?
-        archive.manual_deficit_minutes.to_i :
-        archive.deficit_minutes.to_i
-    end
-
-  overtime_h = hours.call(overtime_mins)
-  deficit_h  = hours.call(deficit_mins)
-
-  hourly_rate =
-    archive.hourly_rate.present? ?
-      archive.hourly_rate.to_f :
-      0.0
-
-  loan  = archive.loan_installment.to_i
+  total_salary_adj = archive.payroll_base_amount(month_days)
+  total_work_h = hours.call(archive.total_work_minutes)
+  overtime_h = hours.call(archive.payroll_overtime_minutes)
+  deficit_h = hours.call(archive.payroll_deficit_minutes)
+  hourly_rate = archive.hourly_rate.to_f
+  loan = archive.loan_installment.to_i
   fund3 = archive.fund_three_percent.to_i
   fund6 = archive.fund_six_percent.to_i
-
-  overtime_pay =
-    overtime_h *
-    hourly_rate *
-    1.4
-
-  deficit_deduction =
-    if archive.no_dificit == true
-      0
-    else
-      deficit_h * hourly_rate
-    end
+  overtime_pay = archive.payroll_overtime_pay
+  deficit_deduction = archive.payroll_deficit_deduction
 
   # ============================================================
   # MISSION PAY
@@ -591,12 +553,12 @@
         <div class="ps-section">
 
           <div class="hd">
-            کارکرد و حقوق مصوب
+            <%= archive.actual_hourly? ? "کارکرد واقعی و حقوق ساعتی" : "کارکرد و حقوق مصوب" %>
           </div>
 
           <div class="ps-row">
             <span class="k">
-              حقوق مصوب (<%= month_days %> روز)
+              <%= archive.actual_hourly? ? "حقوق کارکرد واقعی" : "حقوق مصوب (#{month_days} روز)" %>
             </span>
             <span class="v">
               <%= money.call(total_salary_adj) %>
@@ -608,7 +570,7 @@
               مجموع ساعات کاری
             </span>
             <span class="v">
-              <%= total_work_h %> ساعت
+              <span class="payroll-time"><%= PayrollAttendance.duration(archive.total_work_minutes) %></span> ساعت
             </span>
           </div>
 
@@ -626,7 +588,7 @@
               ساعت اضافه‌کاری
             </span>
             <span class="v">
-              <%= overtime_h %> ساعت
+              <span class="payroll-time"><%= PayrollAttendance.duration(archive.payroll_overtime_minutes) %></span> ساعت
             </span>
           </div>
 
@@ -635,7 +597,7 @@
               ساعت کسری
             </span>
             <span class="v">
-              <%= deficit_h %> ساعت
+              <span class="payroll-time"><%= PayrollAttendance.duration(archive.payroll_deficit_minutes) %></span> ساعت
             </span>
           </div>
 

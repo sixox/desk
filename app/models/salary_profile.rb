@@ -2,15 +2,17 @@
 class SalaryProfile < ApplicationRecord
   belongs_to :user
 
-  # Enum for payment type:
-  # :hourly        -> hourly-paid (non-fixed) employees (pay varies with hours worked)
-  # :fixed         -> fixed salary employees (no overtime/underwork calculations)
-  # :fixed_with_overtime -> fixed salary but eligible for overtime/absence adjustments
-  enum pay_type: { hourly: 0, fixed: 1, fixed_with_overtime: 2 }
+  # Never renumber these values: existing profiles use 0 for full monthly attendance.
+  enum pay_type: { hourly: 0, fixed: 1, fixed_with_overtime: 2, actual_hourly: 3 }
 
-  # Validate presence of total salary for calculations
+  PAY_TYPE_LABELS = {
+    "hourly" => "ماهانه (محاسبه کامل)",
+    "fixed" => "ثابت",
+    "fixed_with_overtime" => "ثابت + اضافه‌کاری",
+    "actual_hourly" => "ساعتی (کارکرد واقعی)"
+  }.freeze
 
-  # (Other allowance fields like base_salary, housing_allowance, etc., are assumed to be present as columns)
+  validates :hourly_rate, numericality: { greater_than: 0 }, if: :actual_hourly?
 
   def supplementary_insurance_amount
     supplementary_insurance.to_i

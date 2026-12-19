@@ -94,36 +94,25 @@
   }
 
   /* nicer inputs */
-  .form-control, .form-select, .input-group-text{ border-radius: 12px; }
-  .input-group .form-control{ border-top-right-radius:0; border-bottom-right-radius:0; }
-  .input-group .input-group-text{ border-top-left-radius:0; border-bottom-left-radius:0; }
+  .sp-wrap .form-control, .sp-wrap .form-select, .sp-wrap .input-group-text{ border-radius: 12px; }
+  .sp-wrap .input-group .form-control{ border-top-right-radius:0; border-bottom-right-radius:0; }
+  .sp-wrap .input-group .input-group-text{ border-top-left-radius:0; border-bottom-left-radius:0; }
 </style>
 
-<div class="container-fluid py-4 text-end" dir="rtl">
+<div class="payroll-ui payroll-review" dir="rtl">
   <div class="sp-wrap">
 
-    <!-- Hero -->
-    <div class="sp-hero p-4 p-lg-5 mb-4">
-      <div class="d-flex flex-wrap align-items-start justify-content-between gap-3">
-        <div>
-          <h4 class="mb-1 fw-bold">ویرایش گروهی پروفایل حقوق</h4>
-          <div class="sp-muted small">
-            فقط کاربران دارای <strong>SalaryProfile</strong> نمایش داده می‌شوند.
-            تغییرات این صفحه روی «مبنای حقوق» ذخیره می‌شود (SalaryProfile).
-          </div>
-
-          <div class="mt-3 d-flex flex-wrap gap-2">
-            <span class="sp-pill">🧾 تعداد کاربران: <strong><%= @users.size %></strong></span>
-            <span class="sp-pill">🛠️ نقش شما: <strong><%= current_user.role %></strong></span>
-            <span class="sp-pill">👤 مدیر: <strong><%= current_user.is_manager ? "بله" : "خیر" %></strong></span>
-          </div>
-        </div>
-
-        <div class="d-flex flex-wrap gap-2">
-          <%= link_to "بازگشت", :back, class: "btn btn-outline-secondary rounded-pill px-3" rescue nil %>
-          <a class="btn btn-outline-dark rounded-pill px-3" href="javascript:window.location.reload()">تازه‌سازی</a>
-        </div>
+    <div class="payroll-review-head">
+      <div>
+        <%= link_to "مدیریت حقوق", salary_admin_path, class: "payroll-eyebrow" %>
+        <h1>پروفایل حقوق کارکنان</h1>
       </div>
+      <span class="payroll-state is-open"><%= @users.size %> پروفایل</span>
+    </div>
+    <div class="payroll-review-tools">
+      <input type="search" class="payroll-search" placeholder="جستجوی نام کارمند…" aria-label="جستجوی کارمند"
+        oninput="var q=this.value.trim().toLocaleLowerCase(); Array.from(document.getElementById('salaryProfilesAcc').children).forEach(function(item){if(item.dataset.payrollName!==undefined){item.hidden=!item.dataset.payrollName.toLocaleLowerCase().includes(q);}})">
+      <span>تغییر نوع پرداخت در آرشیو جدید اعمال می‌شود؛ برای تغییر به/از ساعتی واقعی در ماه باز، ابتدا آرشیو را بازسازی کنید.</span>
     </div>
 
     <%= form_with url: bulk_update_salary_profiles_path, method: :patch do %>
@@ -139,17 +128,11 @@
       <% sp = user.salary_profile %>
       <% next unless sp %>
 
-      <% pay_label =
-      {
-        "hourly" => "ساعتی (محاسبه کامل)",
-        "fixed" => "ثابت",
-        "fixed_with_overtime" => "ثابت + اضافه/کسری"
-      }[sp.pay_type.to_s] || "نامشخص"
-    %>
+      <% pay_label = SalaryProfile::PAY_TYPE_LABELS.fetch(sp.pay_type.to_s, "نامشخص") %>
 
     <% total_salary = sp.total_salary.to_i %>
 
-    <div class="accordion-item">
+    <div class="accordion-item" data-payroll-name="<%= user.name.presence || user.id %>">
       <h2 class="accordion-header" id="hdr_<%= user.id %>">
         <button class="accordion-button collapsed py-3" type="button"
         data-bs-toggle="collapse"
@@ -237,15 +220,11 @@
                 <label class="form-label small mb-1">نوع پرداخت</label>
                 <%= select_tag "salary_profiles[#{sp.id}][pay_type]",
                 options_for_select(
-                  [
-                    ["ساعتی (محاسبه کامل)", "hourly"],
-                    ["ثابت", "fixed"],
-                    ["ثابت + اضافه/کسری", "fixed_with_overtime"]
-                  ],
+                  SalaryProfile::PAY_TYPE_LABELS.map { |value, label| [label, value] },
                   sp.pay_type.to_s
                   ),
                   class: "form-select" %>
-                  <div class="form-text">در فیش فعلی شرط محاسباتی بر اساس pay_type وجود ندارد (فقط لیبل).</div>
+                  <div class="form-text">برای ساعتی واقعی، نرخ ساعتی × کارکرد ثبت‌شده؛ کسری و اضافه‌کاری حضور جداگانه ندارد.</div>
                 </div>
 
                 <!-- Total salary -->
@@ -270,7 +249,7 @@
                         min: 0, step: "0.01" %>
                         <span class="input-group-text">ریال</span>
                       </div>
-                      <div class="form-text">اگر خالی باشد، در تایید حسابداری ۰ ذخیره/اعمال می‌شود.</div>
+                      <div class="form-text">برای نوع ساعتی واقعی، نرخ باید بزرگ‌تر از صفر باشد.</div>
                     </div>
 
                     <div class="col-12"><hr class="my-1"></div>

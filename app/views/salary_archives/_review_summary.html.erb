@@ -1,0 +1,5 @@
+<div class="payroll-summary-inline">
+  <span>کارکرد <strong class="payroll-time"><%= PayrollAttendance.duration(archive.total_work_minutes) %></strong></span>
+  <span class="payroll-positive">اضافه <strong class="payroll-time"><%= PayrollAttendance.duration(archive.overtime_minutes) %></strong></span>
+  <span class="payroll-negative">کسری <strong class="payroll-time"><%= PayrollAttendance.duration(archive.deficit_minutes) %></strong></span>
+</div>

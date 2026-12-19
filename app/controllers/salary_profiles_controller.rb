@@ -25,6 +25,10 @@ class SalaryProfilesController < ApplicationController
     end
 
     redirect_to bulk_edit_salary_profiles_path, notice: "ذخیره شد."
+  rescue ActiveRecord::RecordInvalid => error
+    redirect_to bulk_edit_salary_profiles_path, alert: error.record.errors.full_messages.to_sentence
+  rescue ArgumentError
+    redirect_to bulk_edit_salary_profiles_path, alert: "نوع پرداخت یا نرخ ساعتی معتبر نیست."
   end
 
   private
