@@ -1,0 +1,74 @@
+<section class="mp-card mp-calendar" id="attendance-calendar" data-controller="profile-calendar">
+  <div class="mp-section-heading mp-calendar-heading">
+    <div class="mp-section-icon"><i class="bi bi-calendar3"></i></div>
+    <div><h2>تقویم کارکرد</h2><p><%= calendar.month&.name || "ماه جاری (میلادی)" %> <span class="mp-calendar-range" dir="ltr"><%= calendar.start_date %> – <%= calendar.end_date %></span></p></div>
+    <span class="mp-live-status <%= calendar.finalized? ? 'mp-closed-status' : '' %>"><span></span><%= calendar.finalized? ? "نهایی" : "پیش‌نمایش کارکرد" %></span>
+  </div>
+  <% unless calendar.month %>
+    <div class="mp-calendar-notice">ماه شمسی فعال تعریف نشده است. تقویم میلادی فعلی برای ثبت درخواست نمایش داده می‌شود.</div>
+  <% end %>
+  <% unless calendar.pay_type.present? %>
+    <div class="mp-calendar-notice">پروفایل حقوق تعریف نشده است؛ ثبت درخواست همچنان امکان‌پذیر است.</div>
+  <% end %>
+
+  <% totals = calendar.totals %>
+  <div class="mp-calendar-stats">
+    <div class="mp-stat"><i class="bi bi-clock"></i><div><span>کارکرد</span><strong dir="ltr"><%= PayrollAttendance.duration(totals[:work]) %></strong></div></div>
+    <div class="mp-stat mp-stat-positive"><i class="bi bi-arrow-up-right"></i><div><span>اضافه‌کاری</span><strong dir="ltr"><%= PayrollAttendance.duration(totals[:overtime]) %></strong></div></div>
+    <div class="mp-stat mp-stat-negative"><i class="bi bi-arrow-down-right"></i><div><span>کسری کار</span><strong dir="ltr"><%= PayrollAttendance.duration(totals[:deficit]) %></strong></div></div>
+  </div>
+
+  <div class="mp-calendar-legend">
+    <span><i class="mp-legend-off"></i> تعطیل</span>
+    <span><i class="mp-legend-vacation"></i> مرخصی</span>
+    <span><i class="mp-legend-remote"></i> دورکاری</span>
+    <span><i class="mp-legend-mission"></i> مأموریت</span>
+    <span><i class="mp-legend-manual"></i> تردد دستی</span>
+    <span><i class="mp-legend-ot"></i> اضافه‌کاری دستی</span>
+  </div>
+
+  <div class="mp-calendar-grid" role="group" aria-label="روزهای ماه">
+    <% %w[شنبه یکشنبه دوشنبه سه‌شنبه چهارشنبه پنجشنبه جمعه].each do |weekday| %>
+      <span class="mp-weekday"><%= weekday %></span>
+    <% end %>
+    <% ((calendar.start_date.wday + 1) % 7).times do %><div class="mp-calendar-blank" aria-hidden="true"></div><% end %>
+    <% calendar.days.each do |day| %>
+      <% date = day[:date] %>
+      <% day_no = (date - calendar.start_date).to_i + 1 %>
+      <% metrics = day[:metrics] %>
+      <% classes = ["mp-day"] %>
+      <% classes << "mp-day-off" if day[:off] %>
+      <% classes << "mp-day-future" if day[:future] %>
+      <% classes << "mp-day-today" if date == calendar.today %>
+      <button type="button" class="<%= classes.join(' ') %>" data-profile-calendar-target="day" data-date="<%= date.iso8601 %>" data-action="profile-calendar#select" aria-pressed="false" aria-label="<%= day_no %>، <%= date %>">
+        <span class="mp-day-head"><strong><%= day_no %></strong><small><%= date.strftime("%m/%d") %></small></span>
+        <span class="mp-day-flags">
+          <% if day[:vacations].any? %><i class="mp-legend-vacation" title="مرخصی"></i><% end %>
+          <% if day[:global_remote] || day[:remote] %><i class="mp-legend-remote" title="دورکاری"></i><% end %>
+          <% if day[:missions].any? %><i class="mp-legend-mission" title="ماموریت"></i><% end %>
+          <% if day[:manual].any? %><i class="mp-legend-manual" title="ثبت دستی"></i><% end %>
+          <% if day[:overtime].any? %><i class="mp-legend-ot" title="درخواست اضافه‌کاری"></i><% end %>
+        </span>
+        <span class="mp-day-metrics">
+          <% if day[:calculated] %>
+            <% if metrics[:overtime].to_i.positive? %><span class="mp-time-positive" title="اضافه‌کاری" dir="ltr">+<%= PayrollAttendance.duration(metrics[:overtime]) %></span><% end %>
+            <% if metrics[:deficit].to_i.positive? %><span class="mp-time-negative" title="کسری کار" dir="ltr">−<%= PayrollAttendance.duration(metrics[:deficit]) %></span><% end %>
+            <% if !metrics[:overtime].to_i.positive? && !metrics[:deficit].to_i.positive? %>
+              <span class="mp-day-neutral" title="کارکرد" dir="ltr"><%= metrics[:work].to_i.positive? ? PayrollAttendance.duration(metrics[:work]) : "—" %></span>
+            <% end %>
+          <% elsif day[:incomplete] %><span class="mp-day-warning" title="تردد ناقص"><i class="bi bi-exclamation-circle"></i></span>
+          <% elsif !day[:future] %><span class="mp-day-neutral">—</span><% end %>
+        </span>
+      </button>
+    <% end %>
+  </div>
+  <div class="mp-day-detail" data-profile-calendar-target="detail" aria-live="polite">
+    <div class="mp-select-prompt"><i class="bi bi-hand-index"></i> برای مشاهده جزئیات و ثبت درخواست، یک روز را انتخاب کنید.</div>
+  </div>
+  <% calendar.days.each do |day| %>
+    <template data-profile-calendar-target="template" data-date="<%= day[:date].iso8601 %>">
+      <%= render "attendance_day", day: day, calendar: calendar %>
+    </template>
+  <% end %>
+  <p class="mp-calendar-footnote">ساعات به صورت ساعت:دقیقه نمایش داده می‌شوند. کارکرد زنده تا زمان تأیید حقوق قطعی نیست؛ روز جاری ممکن است هنوز تکمیل نشده باشد. برای حقوق ثابت، کارکرد بر اساس برنامه است.</p>
+</section>

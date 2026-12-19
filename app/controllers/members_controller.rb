@@ -3,16 +3,20 @@ class MembersController < ApplicationController
     show
     edit_description update_description
     edit_personal_details update_personal_details
+    update_personnel_contact upload_personnel_document update_document_applicability
+    download_personnel_document delete_personnel_document
   ]
 
-def show
+  def show
     @user = User.find(params[:id])
 
-    @vacations_for_same_role = Vacation.joins(:user)
-                                       .where(users: { role: @user.role })
-                                       .where.not(users: { id: @user.id })
-
-    @vacations = Vacation.all
+    @can_view_personnel = personnel_access?(@user)
+    @can_edit_personnel = current_user == @user
+    @can_view_attendance = current_user == @user || current_user.admin?
+    if @can_view_personnel
+      response.headers["Cache-Control"] = "private, no-store"
+      @personnel_documents = @user.member_documents.with_attached_files.index_by(&:category)
+    end
 
     @fillers_grouped = fillers_grouped_by_year_and_period(@user)
 
@@ -32,58 +36,110 @@ def show
       end
 
     # ----------------------------
-    # Payslips + last month hours
+    # Payslips + live calendar
     # ----------------------------
 
-    @user_archives = SalaryArchive
-      .includes(:shamsi_month, :days)
-      .where(user_id: @user.id)
-      .references(:shamsi_month)
-      .order("shamsi_months.start_at DESC")
+    if @can_view_attendance
+      @user_archives = SalaryArchive.includes(:shamsi_month)
+        .where(user_id: @user.id).references(:shamsi_month)
+        .order("shamsi_months.start_at DESC")
 
-    @months = @user_archives.map(&:shamsi_month).compact.uniq
+      @months = @user_archives.map(&:shamsi_month).compact.uniq
+      @latest_archive = @user_archives.first
+      @latest_month = @latest_archive&.shamsi_month
+      @selected_month = @months.find { |m| m.id == params[:month_id].to_i } || @latest_month
+      @selected_archive = @user_archives.find { |archive| archive.shamsi_month_id == @selected_month&.id }
+      @selected_accounting_confirmed = @selected_archive.present? &&
+        (@selected_archive.accounting_confirmed_at.present? || @selected_archive.accounting_confirmed == true)
 
-    @latest_archive = @user_archives.first
-    @latest_month   = @latest_archive&.shamsi_month
-
-    @selected_month =
-      if params[:month_id].present?
-        @months.find { |m| m.id == params[:month_id].to_i }
-      else
-        @latest_month
-      end
-
-    @selected_archive =
-      if @selected_month.present?
-        @user_archives.find do |archive|
-          archive.shamsi_month_id == @selected_month.id
-        end
-      end
-
-    @selected_accounting_confirmed =
-      @selected_archive.present? &&
-      (
-        @selected_archive.accounting_confirmed_at.present? ||
-        @selected_archive.accounting_confirmed == true
-      )
-
-    # ----------------------------
-    # Last month hours/status table
-    # ----------------------------
-
-    if @latest_month.present? && @latest_archive.present?
-
-      build_month_context_for_user!(
-        @user.id,
-        @latest_month
-      )
-
-      build_mission_context_for_user!(
-        @user.id,
-        @latest_month
-      )
-
+      @calendar_today = Time.use_zone("Asia/Tehran") { Time.zone.today }
+      # Shamsi months are stored with Gregorian start/end dates. Do not select
+      # the previous month just because the current month's archive is not built.
+      @calendar_month = ShamsiMonth.where("start_at <= ? AND end_at >= ?", @calendar_today.end_of_day, @calendar_today.beginning_of_day)
+                                    .order(start_at: :desc, id: :desc).first
+      @calendar = MemberAttendanceCalendar.new(user: @user, month: @calendar_month, today: @calendar_today)
     end
+  end
+
+  def update_personnel_contact
+    return head :forbidden unless current_user.id.to_s == params[:id].to_s
+    attrs = params.require(:user).permit(:personnel_address, :mobile_num)
+    address = attrs[:personnel_address].to_s.strip
+    mobile = attrs[:mobile_num].to_s.strip
+    # Permit partial completion; an empty field is displayed as still missing.
+    if address.length > 2000 || mobile.length > 40
+      return redirect_to member_path(current_user, anchor: "personnel"), alert: "طول نشانی یا شماره همراه بیش از حد مجاز است."
+    end
+
+    if current_user.update(personnel_address: address, mobile_num: mobile)
+      redirect_to member_path(current_user, anchor: "personnel"), notice: "اطلاعات تماس ذخیره شد.", status: :see_other
+    else
+      redirect_to member_path(current_user, anchor: "personnel"), alert: current_user.errors.full_messages.to_sentence
+    end
+  end
+
+  def upload_personnel_document
+    return head :forbidden unless current_user.id.to_s == params[:id].to_s
+    category = params[:category].to_s
+    return head :bad_request unless MemberDocument::CATEGORIES.key?(category)
+    uploads = Array(params[:files]).reject(&:blank?)
+    if uploads.empty? || uploads.size > MemberDocument::MAX_FILES ||
+       uploads.any? { |file| !valid_personnel_upload?(file, category) }
+      return redirect_to member_path(current_user, anchor: "personnel"),
+        alert: "فایل معتبر انتخاب کنید (تصویر یا PDF، حداکثر ۱۰ مگابایت برای هر فایل)."
+    end
+
+    current_user.with_lock do
+      document = current_user.member_documents.find_or_initialize_by(category: category)
+      if document.files.count + uploads.size > MemberDocument::MAX_FILES
+        return redirect_to member_path(current_user, anchor: "personnel"), alert: "حداکثر ۲۰ فایل برای هر مدرک قابل ثبت است."
+      end
+
+      document.not_applicable = false
+      document.save!
+      # attach appends, instead of replacing existing attachments.
+      document.files.attach(uploads) || raise(ActiveRecord::RecordInvalid.new(document))
+    end
+    redirect_to member_path(current_user, anchor: "personnel"), notice: "مدرک با موفقیت ثبت شد.", status: :see_other
+  rescue ActiveRecord::RecordInvalid => error
+    redirect_to member_path(current_user, anchor: "personnel"), alert: error.record.errors.full_messages.to_sentence
+  end
+
+  def update_document_applicability
+    return head :forbidden unless current_user.id.to_s == params[:id].to_s
+    category = params[:category].to_s
+    return head :bad_request unless MemberDocument::OPTIONAL.include?(category)
+
+    current_user.with_lock do
+      document = current_user.member_documents.find_or_initialize_by(category: category)
+      document.update!(not_applicable: ActiveModel::Type::Boolean.new.cast(params[:not_applicable]))
+    end
+    redirect_to member_path(current_user, anchor: "personnel"), notice: "وضعیت مدرک ذخیره شد.", status: :see_other
+  rescue ActiveRecord::RecordInvalid => error
+    redirect_to member_path(current_user, anchor: "personnel"), alert: error.record.errors.full_messages.to_sentence
+  end
+
+  def download_personnel_document
+    user = User.find(params[:id])
+    return head :forbidden unless personnel_access?(user)
+    attachment = personnel_attachment(user)
+    blob = attachment.blob
+    response.headers["Cache-Control"] = "private, no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    image_preview = params[:preview] == "1" && attachment.record.category == "portrait" &&
+      %w[image/jpeg image/png image/webp].include?(blob.content_type)
+    # Stream via the authenticated action, never expose an Active Storage signed
+    # blob link for these sensitive personnel documents.
+    send_data blob.download, filename: blob.filename.to_s,
+      type: image_preview ? blob.content_type : "application/octet-stream",
+      disposition: image_preview ? "inline" : "attachment"
+  end
+
+  def delete_personnel_document
+    return head :forbidden unless current_user.id.to_s == params[:id].to_s
+    attachment = personnel_attachment(current_user)
+    attachment.purge_later
+    redirect_to member_path(current_user, anchor: "personnel"), notice: "فایل حذف شد.", status: :see_other
   end
 
   def edit_description
@@ -138,6 +194,23 @@ def show
   end
 
   private
+
+  def personnel_access?(user)
+    current_user == user || current_user.admin? || (current_user.hr? && current_user.is_manager?)
+  end
+
+  def personnel_attachment(user)
+    ActiveStorage::Attachment.where(record_type: "MemberDocument", name: "files",
+      record_id: user.member_documents.select(:id)).find(params[:attachment_id])
+  end
+
+  def valid_personnel_upload?(file, category)
+    return false unless file.is_a?(ActionDispatch::Http::UploadedFile)
+    return false unless file.size.positive? && file.size <= MemberDocument::MAX_BYTES
+    mime = Marcel::MimeType.for(file.tempfile)
+    file.tempfile.rewind
+    MemberDocument.types_for(category).include?(mime)
+  end
 
   def user_personal_info_params
     params.require(:user).permit(:first_name, :last_name)

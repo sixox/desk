@@ -3,7 +3,8 @@ class ManualEntriesController < ApplicationController
   before_action :authenticate_user!
 
   def new
-    @manual_entry = ManualEntry.new
+    date = profile_calendar_date
+    @manual_entry = ManualEntry.new(occurred_at: date&.in_time_zone&.change(hour: 8, min: 30))
   end
 
   def create

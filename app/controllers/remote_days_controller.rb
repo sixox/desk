@@ -7,7 +7,8 @@ class RemoteDaysController < ApplicationController
   end
 
   def new
-    @remote_day = current_user.remote_days.new
+    @profile_calendar = params[:profile_calendar] == "1"
+    @remote_day = current_user.remote_days.new(date: profile_calendar_date)
     respond_to do |format|
       format.turbo_stream
       format.html
@@ -22,6 +23,7 @@ class RemoteDaysController < ApplicationController
   end
 
   def create
+    @profile_calendar = params[:profile_calendar] == "1"
     @remote_day = current_user.remote_days.new(remote_day_params)
 
     if @remote_day.save

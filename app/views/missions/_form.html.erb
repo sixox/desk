@@ -1,5 +1,6 @@
 <div class="p-3">
-<%= form_with model: @mission do |f| %>
+<%= form_with model: @mission, data: (@profile_calendar ? { turbo: false } : {}) do |f| %>
+<%= hidden_field_tag :profile_calendar, "1" if @profile_calendar %>
 
 <% if @mission.errors.any? %>
 <div class="alert alert-danger py-2">
@@ -71,11 +72,11 @@
     <hr class="my-4">
 
     <div class="d-flex justify-content-end gap-2">
-      <button type="button"
-      class="btn btn-light border"
-      data-bs-dismiss="modal">
-      Cancel
-    </button>
+      <% if @profile_calendar %>
+        <%= link_to "Back", member_path(current_user, anchor: "attendance-calendar"), class: "btn btn-light border" %>
+      <% else %>
+        <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancel</button>
+      <% end %>
 
     <%= f.submit "Save Mission",
     class: "btn btn-primary px-4",

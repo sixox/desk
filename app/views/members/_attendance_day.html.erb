@@ -1,0 +1,51 @@
+<% date = day[:date] %>
+<% weekdays = %w[یکشنبه دوشنبه سه‌شنبه چهارشنبه پنجشنبه جمعه شنبه] %>
+<div class="mp-detail-head">
+  <div><h3><%= weekdays[date.wday] %>، روز <%= (date - calendar.start_date).to_i + 1 %></h3><span dir="ltr"><%= date.iso8601 %></span></div>
+  <% if day[:archived] %><span class="mp-status-chip mp-status-good">آرشیو حقوق</span>
+  <% elsif day[:future] %><span class="mp-status-chip">روز آینده</span>
+  <% elsif day[:incomplete] %><span class="mp-status-chip mp-status-warn">تردد ناقص</span>
+  <% elsif day[:off] %><span class="mp-status-chip">تعطیل</span><% end %>
+</div>
+<div class="mp-detail-times">
+  <div><span>ورود</span><strong dir="ltr"><%= day[:first_in].presence || "—" %></strong></div>
+  <div><span>خروج</span><strong dir="ltr"><%= day[:last_out].presence || "—" %></strong></div>
+  <div><span>کارکرد</span><strong dir="ltr"><%= day[:calculated] ? PayrollAttendance.duration(day[:metrics][:work]) : "—" %></strong></div>
+  <div><span>اضافه‌کاری</span><strong class="mp-time-positive" dir="ltr"><%= day[:calculated] ? PayrollAttendance.duration(day[:metrics][:overtime]) : "—" %></strong></div>
+  <div><span>کسری کار</span><strong class="mp-time-negative" dir="ltr"><%= day[:calculated] ? PayrollAttendance.duration(day[:metrics][:deficit]) : "—" %></strong></div>
+</div>
+<% if day[:global_remote] || day[:remote] || day[:manual].any? || day[:vacations].any? || day[:missions].any? || day[:overtime].any? %>
+  <div class="mp-day-events">
+    <% day[:vacations].each do |vacation| %>
+      <div class="mp-event"><i class="mp-legend-vacation"></i><div><strong>مرخصی <%= vacation.hourly? ? "ساعتی" : "روزانه" %></strong><span><%= vacation.details %></span><% if vacation.comment.present? %><small><%= vacation.comment %></small><% end %></div><span class="mp-status-chip <%= vacation.confirm == true ? 'mp-status-good' : 'mp-status-warn' %>"><%= vacation.confirm == true ? "تأیید" : vacation.confirm == false ? "رد شده" : "در انتظار" %></span></div>
+    <% end %>
+    <% if day[:global_remote] %><div class="mp-event"><i class="mp-legend-remote"></i><div><strong>دورکاری سراسری</strong></div></div><% end %>
+    <% if day[:remote] %><div class="mp-event"><i class="mp-legend-remote"></i><div><strong>دورکاری</strong><span><%= day[:remote].text %></span></div><span class="mp-status-chip <%= day[:remote].confirmed ? 'mp-status-good' : 'mp-status-warn' %>"><%= day[:remote].confirmed ? "تأیید" : "تأیید نشده" %></span></div><% end %>
+    <% day[:missions].each do |mission| %>
+      <div class="mp-event"><i class="mp-legend-mission"></i><div><strong>مأموریت · <%= mission.mission_type %></strong><span><%= mission.description %></span><small><%= mission.location %></small></div></div>
+    <% end %>
+    <% day[:manual].each do |entry| %>
+      <div class="mp-event"><i class="mp-legend-manual"></i><div><strong><%= entry.is_entry ? "ورود دستی" : "خروج دستی" %> · <span dir="ltr"><%= entry.occurred_at.strftime("%H:%M") %></span></strong><span><%= entry.description %></span></div></div>
+    <% end %>
+    <% day[:overtime].each do |entry| %>
+      <div class="mp-event"><i class="mp-legend-ot"></i><div><strong>درخواست اضافه‌کاری · <%= PayrollAttendance.duration((entry.hours.to_f * 60).round) %> · <%= entry.outside_system? ? "خارج سیستم" : "داخل سیستم" %></strong><span><%= entry.reason %></span></div><span class="mp-status-chip <%= entry.confirmed ? 'mp-status-good' : 'mp-status-warn' %>"><%= entry.confirmed ? "تأیید" : "تأیید نشده" %></span></div>
+    <% end %>
+  </div>
+<% end %>
+
+<% if current_user == @user && !calendar.finalized? %>
+  <div class="mp-day-action-heading">ثبت درخواست برای این روز</div>
+  <div class="mp-day-actions">
+    <% [
+      ["مرخصی", "bi-calendar-plus", new_vacation_path(date: date.iso8601, profile_calendar: 1)],
+      ["دورکاری", "bi-house-door", new_remote_day_path(date: date.iso8601, profile_calendar: 1)],
+      ["ماموریت", "bi-briefcase", new_mission_path(date: date.iso8601, profile_calendar: 1)],
+      ["تردد دستی", "bi-box-arrow-in-right", new_manual_entry_path(date: date.iso8601, profile_calendar: 1)],
+      ["اضافه‌کاری", "bi-clock-history", new_overtime_entry_path(date: date.iso8601, profile_calendar: 1)]
+    ].each do |label, icon, path| %>
+      <%= link_to path, class: "mp-day-action", data: { turbo: false } do %>
+        <i class="bi <%= icon %>"></i><span><%= label %></span>
+      <% end %>
+    <% end %>
+  </div>
+<% end %>

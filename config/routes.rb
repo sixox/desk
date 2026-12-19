@@ -428,6 +428,11 @@ get "/cardex", to: "cardex#show", as: :cardex
 
 
 get 'member/:id', to: 'members#show', as: 'member'
+patch 'member/:id/personnel_contact', to: 'members#update_personnel_contact', as: 'member_personnel_contact'
+post 'member/:id/personnel_documents', to: 'members#upload_personnel_document', as: 'member_personnel_documents'
+patch 'member/:id/personnel_documents/applicability', to: 'members#update_document_applicability', as: 'member_document_applicability'
+get 'member/:id/personnel_documents/:attachment_id', to: 'members#download_personnel_document', as: 'member_personnel_document'
+delete 'member/:id/personnel_documents/:attachment_id', to: 'members#delete_personnel_document', as: 'delete_member_personnel_document'
 get 'edit_description', to: 'members#edit_description', as: 'edit_member_description'
 patch 'update_description', to: 'members#update_description', as: 'update_member_description'
 get 'edit_personal_details', to: 'members#edit_personal_details', as: 'edit_member_personal_details'

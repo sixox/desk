@@ -1,4 +1,5 @@
 <%= form_with model: @remote_day, data: { turbo: false } do |form| %>
+  <%= hidden_field_tag :profile_calendar, "1" if @profile_calendar %>
 
   <div class="modal-body">
     <% if @remote_day.errors.any? %>
@@ -30,6 +31,6 @@
 
   <div class="modal-footer">
     <%= form.submit 'Save Changes', class: 'btn btn-primary', data: { action: 'click->bs-modal#submitEnd' } %>
-    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+    <% if @profile_calendar %><%= link_to "Back", member_path(current_user, anchor: "attendance-calendar"), class: "btn btn-secondary" %><% else %><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button><% end %>
   </div>
 <% end %>

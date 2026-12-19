@@ -3,7 +3,7 @@ class OvertimeEntriesController < ApplicationController
   before_action :authenticate_user!
 
   def new
-    @overtime_entry = OvertimeEntry.new
+    @overtime_entry = OvertimeEntry.new(date: profile_calendar_date)
   end
 
   def create

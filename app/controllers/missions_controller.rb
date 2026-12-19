@@ -1,13 +1,16 @@
 class MissionsController < ApplicationController
+  before_action :authenticate_user!
   def new
-    @mission = current_user.missions.build
+    @profile_calendar = params[:profile_calendar] == "1"
+    @mission = current_user.missions.build(profile_calendar_times(profile_calendar_date))
   end
 
   def create
+    @profile_calendar = params[:profile_calendar] == "1"
     @mission = current_user.missions.build(mission_params)
 
     if @mission.save
-      # Rails will render create.turbo_stream.erb automatically
+      redirect_to member_path(current_user, anchor: "attendance-calendar"), notice: "Mission created successfully.", status: :see_other
     else
       render :new, status: :unprocessable_entity
     end

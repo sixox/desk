@@ -199,8 +199,8 @@
 
                                 <% if manual_entry.present? %>
                                   <div class="mt-1">
-                                    <span class="badge text-bg-secondary">
-                                      ورود دستی
+                                    <span class="badge text-bg-warning" tabindex="0" title="<%= manual_entry.occurred_at.strftime("%Y-%m-%d %H:%M") %> — <%= manual_entry.description %>" aria-label="ورود دستی: <%= manual_entry.description %>">
+                                      <i class="bi bi-info-circle"></i> ورود دستی
                                     </span>
                                   </div>
                                 <% end %>
@@ -218,8 +218,8 @@
 
                                 <% if manual_exit.present? %>
                                   <div class="mt-1">
-                                    <span class="badge text-bg-secondary">
-                                      خروج دستی
+                                    <span class="badge text-bg-warning" tabindex="0" title="<%= manual_exit.occurred_at.strftime("%Y-%m-%d %H:%M") %> — <%= manual_exit.description %>" aria-label="خروج دستی: <%= manual_exit.description %>">
+                                      <i class="bi bi-info-circle"></i> خروج دستی
                                     </span>
                                   </div>
                                 <% end %>

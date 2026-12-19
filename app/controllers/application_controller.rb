@@ -7,6 +7,24 @@ class ApplicationController < ActionController::Base
 
   private
 
+  # Used only as a default for new calendar requests. Existing records,
+  # submitted dates, and validations are deliberately unchanged.
+  def profile_calendar_date
+    value = params[:date].to_s
+    return nil unless value.match?(/\A\d{4}-\d{2}-\d{2}\z/)
+    Date.iso8601(value)
+  rescue ArgumentError
+    nil
+  end
+
+  def profile_calendar_times(date)
+    return {} unless date
+    {
+      start_at: date.in_time_zone.change(hour: 8, min: 30),
+      end_at: date.in_time_zone.change(hour: date.thursday? ? 12 : 16, min: 30)
+    }
+  end
+
   def unread_messages_count
     return 0 unless user_signed_in?
 

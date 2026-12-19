@@ -1,54 +1,27 @@
-<div class="card border-0 shadow-sm mb-4">
-  <div class="card-body text-center py-4">
-
-    <%= image_tag "dmu1.jpeg",
-      alt: "Avatar",
-      class: "rounded-circle border mb-3",
-      style: "width: 90px; height: 90px; object-fit: cover;" %>
-
-    <h6 class="fw-semibold mb-1"><%= user.name.titleize %></h6>
-
-    <small class="text-muted d-block mb-4">
-      <%= user.role.capitalize %> ·
-      <%= user.is_manager ? "Manager" : "Expert" %>
-    </small>
-
-    <div class="d-grid gap-2">
-
-      <%= link_to new_vacation_path,
-          data: { controller: "bs-modal-form" },
-          class: "btn btn-sm btn-outline-dark" do %>
-        <i class="bi bi-calendar-plus me-1"></i>
-        Vacation
+<% initials = user.name.to_s.split.first(2).map { |part| part[0] }.join.presence || "?" %>
+<% portrait = @can_view_personnel && @personnel_documents["portrait"]&.files&.find { |file| %w[image/jpeg image/png image/webp].include?(file.blob.content_type) } %>
+<header class="mp-hero">
+  <div class="mp-identity">
+    <div class="mp-avatar">
+      <% if portrait %>
+        <%= image_tag member_personnel_document_path(user, attachment_id: portrait.id, preview: 1), alt: user.name %>
+      <% else %>
+        <span><%= initials %></span>
       <% end %>
-
-      <%= link_to new_remote_day_path,
-          data: { controller: "bs-modal-form" },
-          class: "btn btn-sm btn-outline-dark" do %>
-        <i class="bi bi-house-door me-1"></i>
-        Remote Day
-      <% end %>
-
-      <%= link_to new_mission_path,
-          data: { controller: "bs-modal-form" },
-          class: "btn btn-sm btn-outline-dark" do %>
-        <i class="bi bi-briefcase me-1"></i>
-        Mission
-      <% end %>
-
-      <%= link_to new_manual_entry_path,
-          class: "btn btn-sm btn-outline-dark" do %>
-        <i class="bi bi-box-arrow-in-right me-1"></i>
-        Manual Entry
-      <% end %>
-
-      <%= link_to new_overtime_entry_path,
-          class: "btn btn-sm btn-outline-dark" do %>
-        <i class="bi bi-clock-history me-1"></i>
-        Overtime
-      <% end %>
-
     </div>
-
+    <div class="mp-name-block">
+      <h1><%= user.name %></h1>
+      <div class="mp-role"><span><%= user.role.to_s.titleize %></span><span class="mp-role-dot"></span><span><%= user.is_manager? ? "Manager" : "Expert" %></span></div>
+      <% if user == current_user && user.email.present? %><div class="mp-email" dir="ltr"><%= user.email %></div><% end %>
+    </div>
   </div>
-</div>
+  <% if @can_view_personnel %>
+    <% filled = MemberDocument::CATEGORIES.keys.count { |category| @personnel_documents[category]&.complete? } + [user.mobile_num, user.personnel_address].count(&:present?) %>
+    <% total = MemberDocument::CATEGORIES.size + 2 %>
+    <a href="#personnel" class="mp-hero-completion">
+      <div class="mp-completion-ring" style="--mp-percent: <%= (filled.to_f / total * 100).round %>%"><span><%= (filled.to_f / total * 100).round %>٪</span></div>
+      <div><span>پرونده پرسنلی</span><strong><%= filled %> از <%= total %> مورد تکمیل شده</strong></div>
+      <i class="bi bi-chevron-left"></i>
+    </a>
+  <% end %>
+</header>

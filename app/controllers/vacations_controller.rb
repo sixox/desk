@@ -3,7 +3,8 @@ class VacationsController < ApplicationController
   before_action :set_vacation, only: %i[ edit update destroy ]
 
   def new
-    @vacation = current_user.vacations.new
+    @profile_calendar = params[:profile_calendar] == "1"
+    @vacation = current_user.vacations.new(profile_calendar_times(profile_calendar_date))
   end
 
   def edit
@@ -54,6 +55,14 @@ end
   def create
     @vacation = current_user.vacations.new(vacation_params)
     @vacation.confirm = true if current_user.is_manager
+    @profile_calendar = params[:profile_calendar] == "1"
+    if @profile_calendar
+      if @vacation.save
+        return redirect_to member_path(current_user, anchor: "attendance-calendar"),
+          notice: "Vacation request was successfully created.", status: :see_other
+      end
+      return render :new, status: :unprocessable_entity
+    end
     respond_to do |format|
       if @vacation.save
         format.turbo_stream do

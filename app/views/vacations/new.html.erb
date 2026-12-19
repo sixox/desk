@@ -1,0 +1,9 @@
+<div class="member-profile member-request-page">
+  <div class="mp-request-top">
+    <%= link_to member_path(current_user, anchor: "attendance-calendar"), class: "mp-back-link" do %><i class="bi bi-arrow-left"></i> بازگشت به پروفایل<% end %>
+    <h1>ثبت مرخصی</h1>
+  </div>
+  <div class="mp-card mp-request-form" dir="ltr">
+    <%= render "form" %>
+  </div>
+</div>

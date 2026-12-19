@@ -1,0 +1,73 @@
+<% total = MemberDocument::CATEGORIES.size + 2 %>
+<% filled = MemberDocument::CATEGORIES.keys.count { |key| documents[key]&.complete? } + [user.mobile_num, user.personnel_address].count(&:present?) %>
+<section class="mp-card mp-documents">
+  <div class="mp-section-heading">
+    <div class="mp-section-icon"><i class="bi bi-folder2-open"></i></div>
+    <div><h2>پرونده پرسنلی</h2><p><%= filled %> تکمیل شده · <%= total - filled %> باقی مانده</p></div>
+  </div>
+  <div class="mp-document-progress" role="progressbar" aria-label="تکمیل پرونده" aria-valuenow="<%= filled %>" aria-valuemin="0" aria-valuemax="<%= total %>">
+    <div style="width:<%= (filled.to_f / total * 100).round %>%"></div>
+  </div>
+  <div class="mp-contact">
+    <div class="mp-subhead"><h3>اطلاعات تماس</h3><span><i class="bi bi-lock"></i> خصوصی</span></div>
+    <% if @can_edit_personnel %>
+      <%= form_with model: user, url: member_personnel_contact_path(user), method: :patch, local: true, data: { turbo: false } do |form| %>
+        <%= form.label :mobile_num, "شماره تلفن همراه", class: "mp-field-label" %>
+        <div class="mp-contact-field">
+          <%= form.telephone_field :mobile_num, class: "form-control", dir: "ltr", maxlength: 40, autocomplete: "tel", placeholder: "09..." %>
+          <span class="mp-doc-dot <%= user.mobile_num.present? ? 'mp-doc-complete' : 'mp-doc-missing' %>" title="<%= user.mobile_num.present? ? 'ثبت شده' : 'ناقص' %>"><i class="bi <%= user.mobile_num.present? ? 'bi-check-circle-fill' : 'bi-exclamation-circle' %>"></i></span>
+        </div>
+        <%= form.label :personnel_address, "نشانی دقیق محل سکونت", class: "mp-field-label" %>
+        <%= form.text_area :personnel_address, class: "form-control", rows: 3, maxlength: 2000, autocomplete: "street-address", placeholder: "شهر، محله، خیابان، پلاک، واحد" %>
+        <%= form.submit "ذخیره اطلاعات تماس", class: "btn mp-btn-primary w-100 mt-2" %>
+      <% end %>
+    <% else %>
+      <div class="mp-contact-read"><span>شماره همراه</span><strong dir="ltr"><%= user.mobile_num.presence || "ثبت نشده" %></strong></div>
+      <div class="mp-contact-read"><span>نشانی دقیق</span><strong><%= user.personnel_address.presence || "ثبت نشده" %></strong></div>
+    <% end %>
+  </div>
+
+  <div class="mp-subhead mp-documents-title"><h3>مدارک هویتی و سوابق</h3></div>
+  <div class="mp-document-list">
+    <% MemberDocument::CATEGORIES.each do |category, label| %>
+      <% document = documents[category] %>
+      <% uploaded = document&.files&.attached? %>
+      <% skipped = !uploaded && document&.not_applicable? && MemberDocument::OPTIONAL.include?(category) %>
+      <details class="mp-document">
+        <summary>
+          <span class="mp-document-icon <%= uploaded || skipped ? 'mp-doc-complete' : 'mp-doc-missing' %>"><i class="bi <%= uploaded ? 'bi-check-circle-fill' : skipped ? 'bi-dash-circle' : 'bi-file-earmark-arrow-up' %>"></i></span>
+          <span class="mp-document-info"><strong><%= label %></strong><small><%= uploaded ? "#{document.files.size} فایل ثبت شده" : skipped ? "مورد ندارد" : "در انتظار ثبت" %></small></span>
+          <i class="bi bi-chevron-down mp-document-chevron"></i>
+        </summary>
+        <div class="mp-document-body">
+          <% if uploaded %>
+            <% document.files.each do |file| %>
+              <div class="mp-document-file">
+                <i class="bi bi-file-earmark"></i>
+                <%= link_to file.filename.to_s, member_personnel_document_path(user, attachment_id: file.id), class: "mp-file-name", data: { turbo: false }, title: file.filename.to_s %>
+                <span class="mp-file-size"><%= number_to_human_size(file.byte_size) %></span>
+                <% if @can_edit_personnel %>
+                  <%= button_to delete_member_personnel_document_path(user, attachment_id: file.id), method: :delete, class: "mp-remove-file", form: { data: { turbo_confirm: "این فایل حذف شود؟" } }, title: "حذف فایل", aria: { label: "حذف فایل" } do %><i class="bi bi-trash3"></i><% end %>
+                <% end %>
+              </div>
+            <% end %>
+          <% end %>
+          <% if @can_edit_personnel %>
+            <%= form_with url: member_personnel_documents_path(user), method: :post, multipart: true, local: true, data: { turbo: false }, class: "mp-upload-form" do %>
+              <%= hidden_field_tag :category, category %>
+              <%= file_field_tag "files[]", multiple: true, required: true, accept: MemberDocument.types_for(category).join(","), id: "document_#{category}", aria: { label: label }, class: "form-control form-control-sm" %>
+              <small>حداکثر ۱۰ مگابایت برای هر فایل</small>
+              <%= submit_tag(uploaded ? "افزودن فایل" : "ثبت مدرک", class: "btn mp-btn-primary btn-sm") %>
+            <% end %>
+            <% if MemberDocument::OPTIONAL.include?(category) && !uploaded %>
+              <%= button_to(skipped ? "بازگشت به مدارک باقی‌مانده" : "این مورد شامل من نمی‌شود", member_document_applicability_path(user),
+                method: :patch, params: { category: category, not_applicable: skipped ? "0" : "1" }, class: "mp-optional-button") %>
+            <% end %>
+          <% elsif !uploaded && !skipped %>
+            <small class="text-muted">هنوز مدرکی ثبت نشده است.</small>
+          <% end %>
+        </div>
+      </details>
+    <% end %>
+  </div>
+</section>

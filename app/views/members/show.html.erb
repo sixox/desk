@@ -1,84 +1,55 @@
-<div class="col-lg-10 mx-auto mt-5">
-	<div class="row">
-		<div class="col-lg-4">
+<div class="member-profile" dir="rtl">
+  <%= render "profile_image_name", user: @user %>
 
-			<%= render 'profile_image_name', user: @user%>
+  <div class="mp-section-nav">
+    <% if @can_view_attendance %><a href="#attendance-calendar"><i class="bi bi-calendar3"></i> تقویم کارکرد</a><% end %>
+    <% if @can_view_personnel %><a href="#personnel"><i class="bi bi-folder2-open"></i> پرونده پرسنلی</a><% end %>
+    <% if @can_view_attendance && @months.present? %><a href="#member-payslips"><i class="bi bi-receipt"></i> فیش حقوقی</a><% end %>
+    <a href="#member-performance"><i class="bi bi-graph-up-arrow"></i> عملکرد و ارزیابی</a>
+  </div>
 
-			
-			
-			<div class="card mb-4 mb-lg-0">
-				<div class="row m-2">
-					<div class="col-lg">
-						<div class="d-flex justify-content-start">
-							<h4 class="text-secondary">Vacations</h4>
-						</div>
-					</div>
-					<div class="col-lg">
-						<div class="d-flex justify-content-end">
-							<%= link_to vacations_path, class: "btn btn-secondary" do %>
-							All Vacations
-							<% end %>
-						</div>
-					</div>
-					
-				</div>
-				<% if user_signed_in? && @user.vacations.present? %>
-				<div class="card-body p-0">
-					<ul class="list-group list-group-flush rounded-3" id="vacation_items">
-						<% @user.vacations.order(created_at: :desc).limit(4)
-						.each do |vacation| %>
-						<%= render 'vacations/vacation', vacation: vacation %>
-						<% end %>
-					</ul>
-				</div>
-				<% end %>
-			</div>
-			
+  <div class="mp-main-grid <%= @can_view_personnel ? 'mp-has-personnel' : '' %>">
+    <% if @can_view_attendance %>
+      <div class="mp-main-column">
+        <%= render "attendance_calendar", calendar: @calendar %>
+        <% if @months.present? %>
+          <details id="member-payslips" class="mp-card mp-payslip-card" <%= "open" if params[:month_id].present? %>>
+            <summary><i class="bi bi-receipt"></i><strong>فیش‌های حقوقی</strong><i class="bi bi-chevron-down"></i></summary>
+            <%= render "paylips_section" %>
+          </details>
+        <% end %>
+      </div>
+    <% end %>
+    <% if @can_view_personnel %>
+      <aside class="mp-side-column" id="personnel">
+        <%= render "personnel_documents", user: @user, documents: @personnel_documents %>
+      </aside>
+    <% end %>
 
-		</div>
-		<div class="col-lg-8">
+      <section id="member-performance" class="mp-card mp-performance">
+        <div class="mp-section-heading">
+          <div class="mp-section-icon"><i class="bi bi-graph-up-arrow"></i></div>
+          <div><h2>عملکرد و ارزیابی</h2><p>KPI و نتایج ارزیابی دوره‌ای</p></div>
+        </div>
+        <%= render "kpi_lists", kpi_lists: @kpi_lists %>
 
-			<%# <%= render 'profile_details', user: @user%> 
-			
-			<%# --- Salary block in member profile --- %>
-			<% if current_user == @user || current_user.admin? %>
-			<% if @latest_month.present? && @latest_archive.present? %>
-			<div class="">
-				<%= render "last_month_hours_table" %>
-				<%= render "paylips_section" %>
-			</div>
-			<% end %>
-			<% end %>
-			<%= render 'kpi_lists', kpi_lists: @kpi_lists %>
-			<%= render 'profile_payment_orders', user: @user%>
-
-
-
-		</div>
-	</div>
-
-	<%# comment this part for development  %>
-	<% if @fillers_grouped.any? %>
-	<h3 class="mb-4 mt-3">Assessment Forms</h3>
-
-	<% @fillers_grouped.each do |(year, period), forms| %>
-	<div class="card mb-5 mt-2">
-		<div class="card-title mt-2 ms-2 text-warning">
-			<h5>Year: <%= year %>, Period: <%= period %></h5>
-		</div>
-		<div class="card-body">
-			<% unique_fillers = forms.map(&:filler).uniq %>
-			<% unique_fillers.each do |filler| %>
-			<div class="accordion" id="accordionExample<%= year %><%= period %>">
-				<%= render 'assessments/assessments', user: @user, filler: filler, year: year, period: period %>
-			</div>
-			<% end %>
-		</div>
-	</div>
-	<% end %>
-	<% end %>
-
-
-	<%# end of comment %>
-
+        <div class="mp-subhead"><h3>نتایج ارزیابی</h3></div>
+        <% if @fillers_grouped.any? %>
+          <% @fillers_grouped.sort_by { |(year, period), _| [year.to_i, period.to_i] }.reverse_each do |(year, period), forms| %>
+            <div class="mp-assessment-period">
+              <div class="mp-period-title">
+                <strong><%= year %></strong><span>دوره <%= period %></span>
+              </div>
+              <div class="accordion" id="accordionExample<%= year %><%= period %>">
+                <% forms.map(&:filler).compact.uniq.each do |filler| %>
+                  <%= render "assessments/assessments", user: @user, filler: filler, year: year, period: period %>
+                <% end %>
+              </div>
+            </div>
+          <% end %>
+        <% else %>
+          <div class="mp-empty-state">هنوز نتیجه ارزیابی ثبت نشده است.</div>
+        <% end %>
+      </section>
+  </div>
 </div>
