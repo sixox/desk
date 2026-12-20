@@ -87,12 +87,17 @@
     </nav>
     <%= form_with url: cars_path, method: :get, local: true, class: 'carops-filters' do %>
       <%= hidden_field_tag :tab, @tab %>
+      <% if @fleet_stage %>
+        <%= hidden_field_tag :fleet_stage, @fleet_stage %>
+        <%= hidden_field_tag :fleet_supplier, @fleet_supplier if @fleet_supplier.present? %>
+      <% end %>
       <%= select_tag :project, options_for_select(@project_names, @project), include_blank: 'All projects', class: 'form-select', aria: {label:'Project'} %>
       <% if @statuses.present? %><%= select_tag :status, options_for_select(@statuses, @status), include_blank: 'All statuses', class: 'form-select', aria: {label:'Status'} %><% end %>
       <%= search_field_tag :search, @query, placeholder: 'Search VIN, PI, supplier, truck...', class: 'form-control', aria: {label:'Search'} %>
       <%= submit_tag 'Search', class: 'carops-button' %>
       <%= link_to 'Reset', cars_path(tab: @tab), class: 'btn btn-light' %>
     <% end %>
+    <% if @fleet_stage %><div class="carops-selection">Fleet: <strong><%= FleetBrief::STAGES.fetch(@fleet_stage)[:place] %><%= " · #{@fleet_supplier}" if @fleet_supplier.present? %></strong> <%= link_to 'Clear fleet filter', cars_path(tab: 'Cars', project: @project, pi: @pi) %></div><% end %>
     <% if @pi.present? %><div class="carops-selection">PI <strong><%= @pi %></strong> <%= link_to 'Clear PI filter', cars_path(tab: @tab, project: @project) %></div><% end %>
     <% if @tab == 'Projects' %>
       <div class="carops-project-grid">
@@ -128,7 +133,7 @@
                 <% @columns.each do |column| %>
                   <td>
                     <% value = record.fields[column] %>
-                    <% if column == 'Status' && value.present? %><span class="carops-status <%= %w[delivered closed].include?(CarImportRecord.status_name(value)) || CarImportRecord.status_name(value) == 'customs released' ? 'is-done' : 'is-pending' %>"><%= value %></span>
+                    <% if column == 'Status' && value.present? %><span class="carops-status <%= ['delivered', 'closed', 'customs released'].include?(CarImportRecord.status_name(value)) || (@tab == 'Cars' && CarImportRecord.delivered_status?(value)) ? 'is-done' : 'is-pending' %>"><%= value %></span>
                     <% elsif column == 'PI No.' && value.present? %><%= link_to value, cars_path(tab: 'PIs', pi: value) %>
                     <% elsif column == 'Project No.' && value.present? %><%= link_to value, (@project_records[value] ? car_path(@project_records[value]) : cars_path(project: value)) %>
                     <% else %><%= value.nil? ? '—' : value %><% end %>

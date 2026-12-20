@@ -69,11 +69,13 @@ class CarImportRecord < ApplicationRecord
   end
 
   def self.delivered_status?(value)
-    status_name(value) == 'delivered'
+    FleetBrief.delivery_completed?(value)
   end
 
   def self.status_color(value)
     name = status_name(value)
+    stage = FleetBrief.status_stage(value)
+    return FleetBrief::STAGES.fetch(stage)[:color] if FleetBrief::SALE_STAGES.include?(stage)
     STATUS_COLORS.fetch(name) { EXTRA_COLORS[Zlib.crc32(name) % EXTRA_COLORS.size] }
   end
 

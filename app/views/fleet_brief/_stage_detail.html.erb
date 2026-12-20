@@ -5,74 +5,82 @@
   key = warehouse ? warehouse[:id] : stage.to_s
   truck_unit = FleetBrief::OPEN_STAGES.include?(stage)
   notice = case stage
-  when :warehouse then "#{number_with_delimiter(detail[:count])} vehicles awaiting pickup#{warehouse ? " at #{warehouse[:name]}" : " at supplier warehouses"}."
+  when :warehouse then "#{number_with_delimiter(detail[:count])} vehicles at supplier warehouses#{warehouse ? " (#{warehouse[:name]})" : ""}, from purchase and inspection through balance payment and pickup readiness."
   when :queue then "#{number_with_delimiter(detail[:count])} vehicles in Khorgos customs / pickup and queue stages."
   when :transit then "#{pluralize(detail[:trucks].size, 'carrier')} en route with #{number_with_delimiter(detail[:count])} vehicles. The map shows the illustrative route, not live GPS positions."
-  when :iran then "Vehicles with a recorded Iran arrival, customs release, onward delivery or delivered status in the current snapshot."
-  else "Buyer payment status is not recorded in the six CSV datasets. Delivery or a supplier payment does not establish buyer settlement."
+  when :iran then "All vehicles that reached Sarakhs or are already in Iran, including delivered and sold vehicles."
+  when :unsettled then "Vehicles explicitly recorded as sold, not settled (status 14)."
+  when :settled then "Vehicles explicitly recorded as sold, fully settled (status 15)."
+  end
+  if FleetBrief::SALE_STAGES.include?(stage) && count.zero?
+    notice += " No vehicles with this status have been recorded in the current CSV."
   end
 %>
 <section class="fleet-selection corridor-detail" style="--tone:<%= spec[:color] %>" aria-label="<%= spec[:label] %> breakdown" data-fleet-brief-target="panel" data-key="<%= key %>" <%= "hidden" unless key == fleet.initial_stage.to_s %>>
   <div class="fleet-tag"><i></i> <%= spec[:zone] %></div>
-  <p class="fleet-selected-number"><strong><%= count.nil? ? "—" : number_with_delimiter(count) %></strong><span>vehicles</span></p>
+  <p class="fleet-selected-number"><strong><%= number_with_delimiter(count) %></strong><span>vehicles</span></p>
   <h2><%= warehouse ? warehouse[:name] : spec[:label] %></h2>
   <p class="fleet-stage-note"><%= notice %></p>
   <% if truck_unit %>
     <p class="corridor-caption"><%= pluralize(detail[:trucks].size, "truck") %> · breakdown below in trucks</p>
   <% end %>
-  <% if count.nil? %>
-    <p class="corridor-caption">Not recorded · no confirmed settlement classification.</p>
-  <% else %>
-    <% if stage == :iran && !fleet.settlement_available? %>
-      <p class="corridor-caption">Buyer settlement not recorded for these arrivals.</p>
-    <% end %>
-    <div class="corridor-break refined-break">
-      <div>
-        <h3>By project</h3>
-        <% if detail[:projects].any? %>
-          <ul>
-            <% detail[:projects].each do |name, quantity| %>
-              <li><span><% if (record = fleet.project_record(name)) && !fleet.project %><%= link_to name, car_path(record), class: "fleet-project-link" %><% else %><%= name %><% end %></span><b><%= number_with_delimiter(quantity) %></b></li>
-            <% end %>
-          </ul>
-        <% else %><p>No <%= detail[:unit] %> recorded.</p><% end %>
-      </div>
-      <div>
-        <h3><%= truck_unit ? "Loads by model" : "By model" %></h3>
-        <% if detail[:models].any? %>
-          <ul>
-            <% detail[:models].each do |name, quantity| %>
-              <li class="model-line">
-                <svg class="vehicle-profile" viewBox="0 0 46 25" focusable="false" aria-hidden="true">
-                  <path d="M3 19v-4l5-2 6-6h13l8 5 6 2 1 5z" fill="#eef3f9" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M11 13l5-4h6v4zm13-4h3l6 4h-9z" fill="currentColor" opacity=".47"/><path d="M19 15h4M4 14h4m30 0h3" fill="none" stroke="currentColor" opacity=".6" stroke-width=".85" stroke-linecap="round"/><circle cx="11" cy="19.5" r="3.2" fill="#fff" stroke="currentColor" stroke-width="1.55"/><circle cx="34" cy="19.5" r="3.2" fill="#fff" stroke="currentColor" stroke-width="1.55"/>
-                </svg>
-                <span><%= name %></span><b><%= number_with_delimiter(quantity) %></b>
-              </li>
-            <% end %>
-          </ul>
-        <% else %><p>No <%= detail[:unit] %> recorded.</p><% end %>
-      </div>
-    </div>
-    <% if truck_unit && detail[:trucks].any? %>
-      <p class="corridor-caption"><%= detail[:trucks].join(" · ") %></p>
-      <% if stage == :transit || stage == :queue %>
-        <div class="fleet-carrier-summary corridor-caption">
-          <strong><%= pluralize(detail[:trucks].size, "recorded carrier") %></strong>
-          <% detail[:estimated_arrivals].each do |date, quantity| %>
-            <span>ETA <%= date.strftime("%d %b") %> · <%= pluralize(quantity, "carrier") %><%= " (past estimate)" if fleet.imported_at && date < fleet.imported_at.to_date %></span>
+  <% if stage == :iran %>
+    <p class="corridor-caption"><%= number_with_delimiter(fleet.count(:settled)) %> fully settled · <%= number_with_delimiter(fleet.count(:unsettled)) %> awaiting payment · <%= number_with_delimiter(fleet.arrival_without_sale_count) %> without a recorded sale status</p>
+  <% end %>
+  <div class="corridor-break refined-break">
+    <div>
+      <h3>By project</h3>
+      <% if detail[:projects].any? %>
+        <ul>
+          <% detail[:projects].each do |name, quantity| %>
+            <li><span><% if (record = fleet.project_record(name)) && !fleet.project %><%= link_to name, car_path(record), class: "fleet-project-link" %><% else %><%= name %><% end %></span><b><%= number_with_delimiter(quantity) %></b></li>
           <% end %>
-          <% if detail[:missing_estimates].positive? %><span>No ETA recorded for <%= pluralize(detail[:missing_estimates], "carrier") %>.</span><% end %>
-        </div>
-      <% end %>
+        </ul>
+      <% else %><p>No <%= detail[:unit] %> recorded.</p><% end %>
+    </div>
+    <div>
+      <h3><%= truck_unit ? "Loads by model" : "By model" %></h3>
+      <% if detail[:models].any? %>
+        <ul>
+          <% detail[:models].each do |name, quantity| %>
+            <li class="model-line">
+              <svg class="vehicle-profile" viewBox="0 0 46 25" focusable="false" aria-hidden="true">
+                <path d="M3 19v-4l5-2 6-6h13l8 5 6 2 1 5z" fill="#eef3f9" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M11 13l5-4h6v4zm13-4h3l6 4h-9z" fill="currentColor" opacity=".47"/><path d="M19 15h4M4 14h4m30 0h3" fill="none" stroke="currentColor" opacity=".6" stroke-width=".85" stroke-linecap="round"/><circle cx="11" cy="19.5" r="3.2" fill="#fff" stroke="currentColor" stroke-width="1.55"/><circle cx="34" cy="19.5" r="3.2" fill="#fff" stroke="currentColor" stroke-width="1.55"/>
+              </svg>
+              <span><%= name %></span><b><%= number_with_delimiter(quantity) %></b>
+            </li>
+          <% end %>
+        </ul>
+      <% else %><p>No <%= detail[:unit] %> recorded.</p><% end %>
+    </div>
+  </div>
+  <% if truck_unit && detail[:trucks].any? %>
+    <p class="corridor-caption"><%= detail[:trucks].join(" · ") %></p>
+    <% if stage == :transit || stage == :queue %>
+      <div class="fleet-carrier-summary corridor-caption">
+        <strong><%= pluralize(detail[:trucks].size, "recorded carrier") %></strong>
+        <% detail[:estimated_arrivals].each do |date, quantity| %>
+          <span>ETA <%= date.strftime("%d %b") %> · <%= pluralize(quantity, "carrier") %><%= " (past estimate)" if fleet.imported_at && date < fleet.imported_at.to_date %></span>
+        <% end %>
+        <% if detail[:missing_estimates].positive? %><span>No ETA recorded for <%= pluralize(detail[:missing_estimates], "carrier") %>.</span><% end %>
+      </div>
     <% end %>
-    <% if truck_unit && detail[:without_truck].positive? %><p class="corridor-caption"><%= pluralize(detail[:without_truck], "vehicle") %> without a recorded carrier.</p><% end %>
-    <% if stage == :transit && detail[:trucks].size > 40 %><p class="corridor-caption">Map displays 40 of <%= detail[:trucks].size %> carriers for readability.</p><% end %>
+  <% end %>
+  <% if truck_unit && detail[:without_truck].positive? %><p class="corridor-caption"><%= pluralize(detail[:without_truck], "vehicle") %> without a recorded carrier.</p><% end %>
+  <% if stage == :transit && detail[:trucks].size > 40 %><p class="corridor-caption">Map displays 40 of <%= detail[:trucks].size %> carriers for readability.</p><% end %>
+  <% if detail[:statuses].any? %>
+    <details class="corridor-caption">
+      <summary>CSV status breakdown</summary>
+      <% detail[:statuses].each do |label, quantity| %>
+        <div class="d-flex justify-content-between gap-2 mt-1"><span><%= label %></span><strong><%= number_with_delimiter(quantity) %></strong></div>
+      <% end %>
+    </details>
   <% end %>
   <div class="fleet-detail-links">
     <% if fleet.project && (record = fleet.project_record(fleet.project)) %>
-      <%= link_to "Project vehicle records", car_path(record, view: "classic", tab: "Cars", anchor: "project-records") %>
+      <%= link_to "View #{number_with_delimiter(count)} vehicles", car_path(record, view: "classic", tab: "Cars", fleet_stage: stage, fleet_supplier: warehouse&.fetch(:name), anchor: "project-records") %>
     <% else %>
-      <%= link_to "Vehicle register", cars_path(view: "classic", tab: "Cars") %>
+      <%= link_to "View #{number_with_delimiter(count)} vehicles", cars_path(view: "classic", tab: "Cars", fleet_stage: stage, fleet_supplier: warehouse&.fetch(:name)) %>
     <% end %>
   </div>
 </section>

@@ -11,7 +11,7 @@
   route = "M #{kh.join(' ')} C #{project_point.call(74,44.6).join(' ')},#{project_point.call(72.5,43.2).join(' ')},#{middle.join(' ')} S #{project_point.call(63.8,40.5).join(' ')},#{sa.join(' ')}"
   iran_route = "M #{sa.join(' ')} Q #{project_point.call(56.5,34.2).join(' ')},#{ir.join(' ')}"
   points = { queue: kh, transit: middle, iran: sa, unsettled: ir, settled: ir }
-  count_label = ->(stage) { fleet.count(stage).nil? ? "—" : number_with_delimiter(fleet.count(stage)) }
+  count_label = ->(stage) { number_with_delimiter(fleet.count(stage)) }
   trucks = fleet.detail(:transit)[:trucks].first(40)
   action = "click->fleet-brief#select mouseenter->fleet-brief#preview mouseleave->fleet-brief#restore focus->fleet-brief#preview blur->fleet-brief#restore"
 %>
@@ -86,7 +86,7 @@
               </div>
             </div>
             <% FleetBrief::STAGES.except(:warehouse).each do |stage,spec| %>
-              <button type="button" class="corridor-badge stage-<%= stage %> <%= "scene-marker" unless stage == :transit %>" style="--tone:<%= spec[:color] %>;<%= pos.call(points.fetch(stage)) %>" data-fleet-brief-target="button" data-key="<%= stage %>" data-stage="<%= stage %>" data-active="<%= initial == stage %>" aria-pressed="<%= initial == stage %>" aria-label="<%= spec[:label] %>: <%= fleet.count(stage).nil? ? "not recorded" : "#{fleet.count(stage)} vehicles" %>" data-action="<%= action %>">
+              <button type="button" class="corridor-badge stage-<%= stage %> <%= "scene-marker" unless stage == :transit %>" style="--tone:<%= spec[:color] %>;<%= pos.call(points.fetch(stage)) %>" data-fleet-brief-target="button" data-key="<%= stage %>" data-stage="<%= stage %>" data-active="<%= initial == stage %>" aria-pressed="<%= initial == stage %>" aria-label="<%= spec[:label] %>: <%= fleet.count(stage) %> vehicles" data-action="<%= action %>">
                 <% if stage == :transit %>
                   <%= render "fleet_brief/icon", stage: stage %><span><%= spec[:marker] %></span><b><%= count_label.call(stage) %></b>
                   <% if fleet.detail(stage)[:trucks].any? %><small class="transit-carriers"><%= pluralize(fleet.detail(stage)[:trucks].size,"carrier") %></small><% end %>
@@ -101,7 +101,7 @@
             <% FleetBrief::STAGES.each do |stage,spec| %>
               <button type="button" style="--tone:<%= spec[:color] %>" data-fleet-brief-target="button" data-key="<%= stage %>" data-stage="<%= stage %>" data-active="<%= stage == initial %>" aria-pressed="<%= stage == initial %>" data-action="<%= action %>">
                 <span class="fleet-list-main"><%= render "fleet_brief/icon", stage: stage %><b><%= count_label.call(stage) %></b></span>
-                <span class="fleet-list-place"><%= spec[:place] %><% if FleetBrief::OPEN_STAGES.include?(stage) %><small style="display:block"><%= pluralize(fleet.detail(stage)[:trucks].size,"truck") %></small><% elsif fleet.count(stage).nil? %><small style="display:block">Not recorded</small><% end %></span>
+                <span class="fleet-list-place"><%= spec[:place] %><% if FleetBrief::OPEN_STAGES.include?(stage) %><small style="display:block"><%= pluralize(fleet.detail(stage)[:trucks].size,"truck") %></small><% end %></span>
               </button>
             <% end %>
           </div>

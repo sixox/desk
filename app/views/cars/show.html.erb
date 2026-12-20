@@ -203,11 +203,16 @@ suppliers = @project_pis.filter_map { |r| r.fields['Supplier'].presence }.uniq
   </nav>
   <%= form_with url: car_path(@car_project, anchor: 'project-records'), method: :get, local: true, class: 'carops-filters' do %>
   <%= hidden_field_tag :tab, @tab %>
+      <% if @fleet_stage %>
+        <%= hidden_field_tag :fleet_stage, @fleet_stage %>
+        <%= hidden_field_tag :fleet_supplier, @fleet_supplier if @fleet_supplier.present? %>
+      <% end %>
   <% if @statuses.present? %><%= select_tag :status, options_for_select(@statuses, @status), include_blank: 'All statuses', class: 'form-select', aria: {label: 'Status'} %><% end %>
   <%= search_field_tag :search, @query, class: 'form-control', placeholder: 'Search records...', aria: {label: 'Search records'} %>
   <%= submit_tag 'Search', class: 'carops-button' %>
   <%= link_to 'Reset', car_path(@car_project, tab: @tab, anchor: 'project-records'), class: 'btn btn-light' %>
   <% end %>
+    <% if @fleet_stage %><div class="carops-selection">Fleet: <strong><%= FleetBrief::STAGES.fetch(@fleet_stage)[:place] %><%= " · #{@fleet_supplier}" if @fleet_supplier.present? %></strong> <%= link_to 'Clear fleet filter', car_path(@car_project, tab: 'Cars', anchor: 'project-records') %></div><% end %>
   <% if %w[Trucks Deliveries Events Incidents].include?(@tab) %><p class="small text-muted mb-3">Truck and delivery records may be shared by multiple projects. Truck-only events and incidents are included when the truck carries vehicles from this project; a VIN or PI reference takes precedence.</p><% end %>
   <div class="carops-table-wrap"><table class="carops-table">
     <thead><tr><% @columns.each do |column| %><th scope="col"><%= column %></th><% end %><th scope="col">All fields</th></tr></thead>

@@ -13,7 +13,36 @@ class FleetBrief
     settled: { zone: "IRAN · SETTLEMENT", place: "Sold · fully settled", label: "Sold and fully settled", marker: "Fully paid", color: "#175d62" }
   }.freeze
   OPEN_STAGES = %i[warehouse queue transit].freeze
+  SALE_STAGES = %i[unsettled settled].freeze
+
+  # Cars.csv uses one operational status per VIN. These are the exact stages
+  # specified for the new workflow. The numbers are accepted on their own,
+  # but a recognized label takes precedence for older snapshots whose numeric
+  # prefixes differed. Undefined codes (including 12 and 13) are not guessed.
+  STATUS_CODES = {
+    "1" => :warehouse, "2" => :warehouse, "3" => :warehouse,
+    "4" => :warehouse, "5" => :warehouse, "6" => :queue,
+    "7" => :transit, "8" => :transit, "9" => :iran,
+    "10" => :iran, "11" => :iran, "14" => :unsettled, "15" => :settled
+  }.freeze
   STATUS_MAP = {
+    "purchased not inspected" => :warehouse,
+    "inspected car advance not paid" => :warehouse,
+    "advance paid waiting for export docs" => :warehouse,
+    "docs ready car balance not paid" => :warehouse,
+    "balance paid waiting for pickup" => :warehouse,
+    "picked up in khorgos queue" => :queue,
+    "at nur zholy waiting to leave for sarakhs" => :transit,
+    "on the road to sarakhs" => :transit,
+    "at sarakhs" => :iran, "on the way to destination" => :iran,
+    "delivered" => :iran,
+    "فروخته شده تسویه نشده" => :unsettled,
+    "فروخته شده تسویه شده" => :settled,
+    "sold not settled" => :unsettled, "sold not fully settled" => :unsettled,
+    "sold fully settled" => :settled, "sold and fully settled" => :settled,
+    "sold settled" => :settled, "sold and settled" => :settled,
+
+    # Compatible with the previous CSV vocabulary and truck statuses.
     "waiting for pickup" => :warehouse, "docs in process" => :warehouse,
     "docs process" => :warehouse, "documentation" => :warehouse,
     "awaiting pickup" => :warehouse, "at warehouse" => :warehouse,
@@ -26,8 +55,25 @@ class FleetBrief
     "arrived nur zholy" => :transit, "exited khorgos" => :transit,
     "arrived sarakhs" => :iran, "arrived in sarakhs" => :iran,
     "arrived in iran" => :iran, "customs released" => :iran,
-    "to destination" => :iran, "delivered" => :iran
+    "to destination" => :iran
   }.freeze
+
+  def self.normalized_status(value)
+    value.to_s.strip.downcase
+      .tr("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩يك", "01234567890123456789یک")
+      .gsub(/[\u200c\u200d\u00a0]/, " ").strip
+      .sub(/\A\d+(?:\s*[-–—.:_)\]]+\s*|\s+|(?=[[:alpha:]]))/, "")
+      .gsub(/[,،·–—-]+/, " ").gsub(/[[:space:]]+/, " ").strip
+  end
+
+  def self.status_stage(value)
+    state = normalized_status(value)
+    STATUS_MAP[state] || STATUS_CODES[state]
+  end
+
+  def self.delivery_completed?(value)
+    %w[delivered 11].include?(normalized_status(value)) || SALE_STAGES.include?(status_stage(value))
+  end
 
   attr_reader :project, :warehouses, :unclassified, :excluded, :project_records, :imported_at
 
@@ -63,7 +109,7 @@ class FleetBrief
         { id: "warehouse-#{index}", name: cars.first[:supplier], detail: detail_for(cars, truck_unit: true) }
       end.sort_by { |warehouse| [-warehouse[:detail][:count], warehouse[:name].downcase] }
     @details = STAGES.keys.to_h do |stage|
-      [stage, detail_for(@groups[stage], truck_unit: OPEN_STAGES.include?(stage))]
+      [stage, detail_for(vehicles_at(stage), truck_unit: OPEN_STAGES.include?(stage))]
     end
   end
 
@@ -72,15 +118,21 @@ class FleetBrief
   end
 
   def count(stage)
-    return nil if %i[settled unsettled].include?(stage) && !settlement_available?
     detail(stage)[:count]
   end
 
-  def settlement_available?
-    # The current Cars CSV schema has no buyer payment/sales settlement column.
-    # Supplier balance paid, SWIFT face amounts and physical delivery are not
-    # evidence of a particular VIN's buyer payment status.
-    false
+  def arrival_without_sale_count
+    @groups[:iran].size
+  end
+
+  # The register uses the same VINs as the map, including the two sale
+  # statuses in the Iran arrivals subtotal. No independent status filter.
+  def vehicle_keys(stage, supplier: nil)
+    cars = vehicles_at(stage)
+    if stage == :warehouse && supplier
+      cars = cars.select { |car| identity(car[:supplier]) == identity(supplier) }
+    end
+    cars.map { |car| identity(car[:vin]) }
   end
 
   def open_count
@@ -119,8 +171,11 @@ class FleetBrief
     value.to_s.strip.downcase
   end
 
-  def status(value)
-    identity(value).sub(/\A\d+(?:\s*[-.:_)\]]+\s*|\s+|(?=[[:alpha:]]))/, '').strip
+  def vehicles_at(stage)
+    # As on the reference map, sold vehicles remain part of total arrivals.
+    # This is a subtotal, not a second distinct physical shipment stage.
+    return @groups[:iran] + @groups[:unsettled] + @groups[:settled] if stage == :iran
+    @groups.fetch(stage, [])
   end
 
   def parsed_date(value)
@@ -139,19 +194,22 @@ class FleetBrief
   end
 
   def classify(car)
-    state = status(car[:status])
+    state = self.class.normalized_status(car[:status])
     return :cancelled if %w[cancel cancelled canceled].include?(state) || %w[cancel cancelled canceled].include?(identity(car[:hold]))
     # The explicit vehicle status drives the existing Cars register. A stale
     # truck milestone must not silently move a VIN to a different stage.
-    stage = STATUS_MAP[state]
+    stage = self.class.status_stage(car[:status])
     return stage if stage
+    # Do not silently override an explicit unmapped status (e.g. 12 or 13)
+    # using a linked truck. Only blank/Unknown values retain the old fallback.
+    return :unknown unless state.empty? || state == "unknown"
 
     truck = @trucks[identity(car[:truck])]
     delivery = @deliveries[identity(car[:delivery])]
     return :iran if past_date?(car[:delivered]) || actual?(delivery, 'Delivered') ||
       actual?(delivery, 'Departed Sarakhs')
-    truck_stage = STATUS_MAP[status(truck&.fields&.fetch('Status', nil))]
-    return truck_stage if truck_stage
+    truck_stage = STATUS_MAP[self.class.normalized_status(truck&.fields&.fetch('Status', nil))]
+    return truck_stage if OPEN_STAGES.include?(truck_stage) || truck_stage == :iran
     return :iran if actual?(truck, 'Arrived Sarakhs') || actual?(truck, 'Customs Released')
     return :transit if actual?(truck, 'Departed Nur Zholy') || actual?(truck, 'Arrived Nur Zholy') ||
       actual?(truck, 'Exited Khorgos')
@@ -189,7 +247,9 @@ class FleetBrief
       truck = @trucks[identity(key)]
       parsed_date(truck.fields['Arrived Sarakhs']) if truck && truck.estimated?('Arrived Sarakhs')
     end
+    status_counts = cars.group_by { |car| text(car[:status]) || 'No status' }.transform_values(&:size)
     { count: cars.size, trucks: truck_keys, projects: sort_counts(project_counts), models: sort_counts(model_counts),
+      statuses: sort_counts(status_counts),
       estimated_arrivals: estimates.tally.sort_by(&:first),
       missing_estimates: truck_keys.size - estimates.size,
       without_truck: cars.count { |car| !car[:truck] }, unit: truck_unit ? 'trucks' : 'vehicles' }

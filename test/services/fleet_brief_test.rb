@@ -70,9 +70,9 @@ class FleetBriefTest < Minitest::Test
 
   def test_settlement_is_not_inferred_from_delivered_or_supplier_balance
     data = FleetBrief.new(snapshot: snapshot)
-    refute data.settlement_available?
-    assert_nil data.count(:settled)
-    assert_nil data.count(:unsettled)
+    assert_equal 0, data.count(:settled)
+    assert_equal 0, data.count(:unsettled)
+    assert_equal 2, data.arrival_without_sale_count
     assert_equal 2, data.count(:iran)
   end
 
@@ -104,6 +104,88 @@ class FleetBriefTest < Minitest::Test
     data = FleetBrief.new(snapshot: rows, imported_at: Time.new(2026, 12, 20))
     assert_equal 1, data.count(:iran)
     assert_equal 2, data.unclassified.size
+  end
+
+  OFFICIAL_STATUSES = {
+    "1- Purchased, not inspected" => :warehouse,
+    "2- Inspected, car advance not paid" => :warehouse,
+    "3- Advance paid, waiting for export docs" => :warehouse,
+    "4- Docs ready, car balance not paid" => :warehouse,
+    "5- Balance paid, waiting for pickup" => :warehouse,
+    "6- Picked up, in Khorgos queue" => :queue,
+    "7- At Nur Zholy, waiting to leave for Sarakhs" => :transit,
+    "8- On the road to Sarakhs" => :transit,
+    "9- At Sarakhs" => :iran,
+    "10- On the way to destination" => :iran,
+    "11- Delivered" => :iran,
+    "14- Sold, not settled" => :unsettled,
+    "15- Sold and settled" => :settled
+  }.freeze
+
+  def test_every_official_csv_status_and_bare_code
+    OFFICIAL_STATUSES.each do |label, stage|
+      assert_equal stage, FleetBrief.status_stage(label), label
+      assert_equal stage, FleetBrief.status_stage(label.split("-").first), label
+    end
+    assert_equal :warehouse, FleetBrief.status_stage("  3 – ADVANCE PAID,  waiting for export docs  ")
+    assert_equal :unsettled, FleetBrief.status_stage("۱۴- فروخته‌شده تسويه نشده")
+    assert_equal :settled, FleetBrief.status_stage("۱۵- فروخته شده، تسویه شده")
+    assert_equal :unsettled, FleetBrief.status_stage("14 - Sold, not settled")
+    assert_equal :settled, FleetBrief.status_stage("15 - Sold · fully settled")
+    assert_equal :settled, FleetBrief.status_stage("15- Sold and settled")
+    assert_nil FleetBrief.status_stage("12")
+    assert_nil FleetBrief.status_stage("13")
+  end
+
+  def test_all_stages_use_the_same_live_vins_and_sale_is_subset_of_arrivals
+    data = snapshot
+    data["Cars"] = OFFICIAL_STATUSES.keys.each_with_index.map do |label, i|
+      record("V#{i + 1}", "PI No." => i.even? ? "PI-A" : "PI-B",
+             "Truck" => "T4", "Status" => label, "Delivered" => "2026-12-19")
+    end
+    # Unknown explicit codes must stay unclassified even with linked dates and
+    # carrier statuses. A repeated VIN must not inflate counts.
+    data["Cars"] += [
+      data["Cars"].first,
+      record("Vunknown12", "Truck" => "T4", "Status" => "12- Not defined"),
+      record("Vunknown13", "Truck" => "T4", "Status" => "13"),
+      record("VCANCEL", "Truck" => "T4", "Status" => "8- On the road to Sarakhs", "Hold / Cancel" => "Cancelled")
+    ]
+    fleet = FleetBrief.new(snapshot: data, imported_at: Time.new(2026, 12, 20))
+    assert_equal [5, 1, 2, 5, 1, 1], FleetBrief::STAGES.keys.map { |stage| fleet.count(stage) }
+    assert_equal 8, fleet.open_count
+    assert_equal 3, fleet.arrival_without_sale_count
+    assert_equal 2, fleet.unclassified.size
+    assert_equal 1, fleet.excluded.size
+    assert_equal %w[v9 v10 v11 v12 v13], fleet.vehicle_keys(:iran)
+    assert_equal %w[v12], fleet.vehicle_keys(:unsettled)
+    assert_equal %w[v13], fleet.vehicle_keys(:settled)
+    assert_equal %w[v1 v3 v5], fleet.vehicle_keys(:warehouse, supplier: "alpha")
+    FleetBrief::STAGES.keys.each do |stage|
+      assert_equal fleet.count(stage), fleet.vehicle_keys(stage).size
+      assert_equal fleet.count(stage), fleet.detail(stage)[:statuses].sum { |_, quantity| quantity }
+    end
+    scoped = FleetBrief.new(snapshot: data, project: "sf 042", imported_at: Time.new(2026, 12, 20))
+    assert_equal [3,0,1,3,0,1], FleetBrief::STAGES.keys.map { |stage| scoped.count(stage) }
+    assert_equal %w[v9 v11 v13], scoped.vehicle_keys(:iran)
+    assert_empty scoped.vehicle_keys(:unsettled)
+  end
+
+  def test_old_delivery_metrics_keep_sold_vehicles_completed
+    assert FleetBrief.delivery_completed?("11- Delivered")
+    assert FleetBrief.delivery_completed?("14- Sold, not settled")
+    assert FleetBrief.delivery_completed?("15- Sold and settled")
+    refute FleetBrief.delivery_completed?("9- At Sarakhs")
+    refute FleetBrief.delivery_completed?("10- On the way to destination")
+    refute FleetBrief.delivery_completed?("13")
+  end
+
+  def test_truck_cannot_imply_a_buyer_sale
+    rows = { "Trucks" => [record("T1", "Status" => "15- فروخته شده تسویه شده")],
+             "Cars" => [record("V1", "Truck" => "T1")] }
+    fleet = FleetBrief.new(snapshot: rows)
+    assert_equal 0, fleet.count(:settled)
+    assert_equal 1, fleet.unclassified.size
   end
 
 end

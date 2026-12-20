@@ -68,6 +68,7 @@ class CarsController < ApplicationController
     else
       @columns = COLUMNS.fetch(@tab)
       records = @filtered.fetch(@tab, [])
+      records = filter_fleet_stage(records, project: @project)
       records = filter_and_sort_statuses(records)
       records = records.select { |r| r.fields.values.join(' ').downcase.include?(@query.downcase) } if @query.present?
       @records = Kaminari.paginate_array(records).page(params[:page]).per(30)
@@ -126,6 +127,7 @@ class CarsController < ApplicationController
     @query = params[:search].to_s.strip
     @status = params[:status].to_s.presence
     rows = @datasets.fetch(@tab)
+    rows = filter_fleet_stage(rows, project: @project_number)
     rows = filter_and_sort_statuses(rows)
     rows = rows.select { |r| r.fields.values.join(' ').downcase.include?(@query.downcase) } if @query.present?
     @records = Kaminari.paginate_array(rows).page(params[:page]).per(25)
@@ -148,7 +150,21 @@ class CarsController < ApplicationController
   # Every existing filtered or paginated link continues to open the register,
   # including links from payment orders or the previous dashboard.
   def classic_view?
-    params[:view] == "classic" || %i[tab project pi search status page].any? { |key| params[key].present? }
+    params[:view] == "classic" || %i[tab project pi search status page fleet_stage].any? { |key| params[key].present? }
+  end
+
+  # Map detail links and register rows must use the exact same VIN selection.
+  # Only the existing authorized Cars register accepts this optional filter.
+  def filter_fleet_stage(rows, project:)
+    return rows unless @tab == 'Cars'
+
+    @fleet_stage = FleetBrief::STAGES.keys.find { |stage| stage.to_s == params[:fleet_stage].to_s }
+    return rows unless @fleet_stage
+
+    @fleet_supplier = params[:fleet_supplier].to_s.presence if @fleet_stage == :warehouse
+    fleet = FleetBrief.new(snapshot: @snapshot, project: project, imported_at: CarImportRecord.last_import_at(@snapshot))
+    vins = fleet.vehicle_keys(@fleet_stage, supplier: @fleet_supplier).to_set
+    rows.select { |record| vins.include?(CarImportRecord.identity(record.external_key)) }
   end
 
   def filter_and_sort_statuses(rows)
