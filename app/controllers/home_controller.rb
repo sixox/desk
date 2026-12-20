@@ -9,17 +9,14 @@ class HomeController < ApplicationController
     end
   end
 
-  def dashboard
-    # Cars data is visible only to existing car-access users. Other users
-    # continue to get exactly the original dashboard/index behavior.
-    return previous_dashboard unless current_user.car_access?
-
-    snapshot = CarImportRecord.snapshot
-    @fleet = FleetBrief.new(snapshot: snapshot, imported_at: CarImportRecord.last_import_at(snapshot))
+  def previous_dashboard
+    @previous_cars_overview = true
+    dashboard
   end
 
-  def previous_dashboard
-
+  def dashboard
+    # Preserve the original company dashboard and its access rules. Only the
+    # Cars widget changes; the previous version uses the original Cars widget.
     if current_user.is_manager || current_user.id == 5
       
     my_open_lead_tasks = LeadTask.where(
@@ -251,7 +248,14 @@ class HomeController < ApplicationController
 @customer_portfolio = Customer360::Portfolio.new
 
 load_project_dashboard
-    render :previous_dashboard
+
+    if !@previous_cars_overview && current_user.car_access? &&
+       (current_user.is_manager || current_user.ceo? || current_user.cob? || current_user.admin?)
+      snapshot = CarImportRecord.snapshot
+      @fleet = FleetBrief.new(snapshot: snapshot, imported_at: CarImportRecord.last_import_at(snapshot))
+    end
+
+    render(@previous_cars_overview ? :previous_dashboard : :dashboard)
 # Force calculations
 
 

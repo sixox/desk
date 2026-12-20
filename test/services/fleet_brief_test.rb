@@ -19,9 +19,9 @@ class FleetBriefTest < Minitest::Test
                 record("PI-B", "Project No." => "SF 052", "Supplier" => "Beta")],
       "CarProjects" => [record("SF 042"), record("SF 052")],
       "Trucks" => [
-        record("T1", "Status" => "1 - Waiting for pickup"),
+        record("T1", "Status" => "2 - In Khorgos queue", "Picked Up" => "2026-12-18"),
         record("T2", "Status" => "2 - In Khorgos queue"),
-        record("T3", "Status" => "3 - To Sarakhs", "Arrived Sarakhs" => "2026-12-25", "Estimated Dates" => "Arrived Sarakhs"),
+        record("T3", "Transport Company" => "BLE", "Status" => "3 - To Sarakhs", "Arrived Sarakhs" => "2026-12-25", "Estimated Dates" => "Arrived Sarakhs"),
         record("T4", "Status" => "3 - To Sarakhs", "Arrived Sarakhs" => "2026-12-19")
       ],
       "Cars" => [
@@ -30,7 +30,7 @@ class FleetBriefTest < Minitest::Test
         record("VIN3", "PI No." => "PI-B", "Truck" => "T2", "Status" => "In Khorgos queue", "Brand" => "Toyota", "Model" => "Cross"),
         record("VIN4", "PI No." => "PI-A", "Truck" => "T3", "Status" => "To Sarakhs", "Brand" => "Toyota", "Model" => "RAV4"),
         record("VIN5", "PI No." => "PI-B", "Truck" => "T3", "Status" => "To Sarakhs", "Brand" => "Changan", "Model" => "CS55"),
-        record("VIN6", "PI No." => "PI-B", "Truck" => "T4", "Status" => "To Sarakhs", "Brand" => "Toyota", "Model" => "RAV4"),
+        record("VIN6", "PI No." => "PI-B", "Truck" => "T4", "Status" => "Arrived Sarakhs", "Brand" => "Toyota", "Model" => "RAV4"),
         record("VIN7", "Project No." => "SF 042", "Status" => "Delivered"),
         record("VIN8", "Project No." => "SF 042", "Status" => "Mystery status"),
         record("VIN9", "Project No." => "SF 042", "Status" => "Cancelled"),
@@ -53,8 +53,10 @@ class FleetBriefTest < Minitest::Test
   def test_combined_projects_and_mixed_loads_do_not_double_count_truck
     data = FleetBrief.new(snapshot: snapshot)
     assert_equal [["SF 042 / SF 052",1]], data.detail(:transit)[:projects]
-    assert_equal [["1 Changan CS55 + 1 Toyota RAV4",1]], data.detail(:transit)[:models]
+    assert_equal [["BLE · 1 Changan CS55 + 1 Toyota RAV4",1]], data.detail(:transit)[:models]
     assert_equal ["T3"], data.detail(:transit)[:trucks]
+    assert_equal [[Date.new(2026, 12, 25), 1]], data.detail(:transit)[:estimated_arrivals]
+    assert_equal 0, data.detail(:transit)[:missing_estimates]
   end
 
   def test_project_and_warehouse_scopes
@@ -84,4 +86,24 @@ class FleetBriefTest < Minitest::Test
     assert_includes data.detail(:transit)[:trucks], "T3"
     refute_includes data.detail(:transit)[:trucks], "T4"
   end
+  def test_explicit_vin_status_has_priority_over_stale_truck_milestones
+    data = FleetBrief.new(snapshot: snapshot, imported_at: Time.new(2026, 12, 20))
+    assert_includes data.detail(:warehouse)[:trucks], "T1"
+    refute_includes data.detail(:queue)[:trucks], "T1"
+  end
+
+  def test_unknown_status_uses_only_confirmed_past_milestone
+    rows = {
+      "Trucks" => [
+        record("T1", "Arrived Sarakhs" => "2026-12-19"),
+        record("T2", "Arrived Sarakhs" => "2026-12-25"),
+        record("T3", "Arrived Sarakhs" => "2026-12-19", "Estimated Dates" => "Arrived Sarakhs")
+      ],
+      "Cars" => [record("VIN1", "Truck" => "T1"), record("VIN2", "Truck" => "T2"), record("VIN3", "Truck" => "T3")]
+    }
+    data = FleetBrief.new(snapshot: rows, imported_at: Time.new(2026, 12, 20))
+    assert_equal 1, data.count(:iran)
+    assert_equal 2, data.unclassified.size
+  end
+
 end

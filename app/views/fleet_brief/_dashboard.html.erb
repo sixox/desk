@@ -7,7 +7,7 @@
   ir = project_point.call(53.5, 32)
   middle = project_point.call(70.9, 42.15)
   wh = [kh[0] + 11, kh[1] - 6]
-  pos = ->(point) { "left:#{((point[0] - 729.6) / 124.8 * 100).round(4)}%;top:#{((point[1] - 164) / 84 * 100).round(4)}%;" }
+  pos = ->(point) { "left:#{((point[0] - 729.6) / 124.8 * 100.0).round(4)}%;top:#{((point[1] - 164) / 84.0 * 100).round(4)}%;" }
   route = "M #{kh.join(' ')} C #{project_point.call(74,44.6).join(' ')},#{project_point.call(72.5,43.2).join(' ')},#{middle.join(' ')} S #{project_point.call(63.8,40.5).join(' ')},#{sa.join(' ')}"
   iran_route = "M #{sa.join(' ')} Q #{project_point.call(56.5,34.2).join(' ')},#{ir.join(' ')}"
   points = { queue: kh, transit: middle, iran: sa, unsettled: ir, settled: ir }
@@ -15,7 +15,7 @@
   trucks = fleet.detail(:transit)[:trucks].first(40)
   action = "click->fleet-brief#select mouseenter->fleet-brief#preview mouseleave->fleet-brief#restore focus->fleet-brief#preview blur->fleet-brief#restore"
 %>
-<div class="fleet-view" lang="en" dir="ltr" data-controller="fleet-brief" data-fleet-brief-initial-value="<%= initial %>">
+<div id="cars-overview" class="fleet-view <%= "fleet-embedded" if local_assigns[:embedded] %>" lang="en" dir="ltr" data-controller="fleet-brief" data-fleet-brief-initial-value="<%= initial %>">
   <header class="fleet-top">
     <div class="fleet-shell">
       <%= link_to cars_path, class: "fleet-logo", aria: { label: "Ziggurat Fleet Monitor" } do %>
@@ -50,7 +50,7 @@
           <div class="fleet-card-head"><div><h2 id="fleet-route-head">Khorgos to Sarakhs</h2><p>Supplier warehouses → Khorgos customs → Sarakhs, Iran</p></div></div>
           <div class="fleet-map corridor-map refined-map" style="background-image:url('<%= asset_path("fleet/corridor.svg") %>')">
             <svg class="fleet-lines" viewBox="729.6 164 124.8 84" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-              <% [["KAZAKHSTAN",65.4,47],["WESTERN CHINA",82,38],["UZBEKISTAN",58.5,41.2],["IRAN",52,29.4]].each do |name, lon, lat| %>
+              <% [["KAZAKHSTAN",65.4,47],["WESTERN CHINA",82,38],["UZBEKISTAN",58.5,41.2],["IRAN",51.5,35.0]].each do |name, lon, lat| %>
                 <% x,y = project_point.call(lon,lat) %><text x="<%= x %>" y="<%= y %>" text-anchor="middle" class="fleet-map-label"><%= name %></text>
               <% end %>
               <path class="warehouse-connector" d="M <%= wh.join(' ') %> Q <%= wh[0] %> <%= kh[1] %>, <%= kh.join(' ') %>" vector-effect="non-scaling-stroke"/>

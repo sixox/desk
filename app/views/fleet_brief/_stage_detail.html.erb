@@ -7,7 +7,7 @@
   notice = case stage
   when :warehouse then "#{number_with_delimiter(detail[:count])} vehicles awaiting pickup#{warehouse ? " at #{warehouse[:name]}" : " at supplier warehouses"}."
   when :queue then "#{number_with_delimiter(detail[:count])} vehicles in Khorgos customs / pickup and queue stages."
-  when :transit then "#{number_with_delimiter(detail[:count])} vehicles en route, with #{pluralize(detail[:trucks].size, 'recorded carrier')}. Positions are illustrative; ETAs are not treated as actual arrivals."
+  when :transit then "#{pluralize(detail[:trucks].size, 'carrier')} en route with #{number_with_delimiter(detail[:count])} vehicles. The map shows the illustrative route, not live GPS positions."
   when :iran then "Vehicles with a recorded Iran arrival, customs release, onward delivery or delivered status in the current snapshot."
   else "Buyer payment status is not recorded in the six CSV datasets. Delivery or a supplier payment does not establish buyer settlement."
   end
@@ -53,7 +53,18 @@
         <% else %><p>No <%= detail[:unit] %> recorded.</p><% end %>
       </div>
     </div>
-    <% if truck_unit && detail[:trucks].any? %><p class="corridor-caption"><%= detail[:trucks].join(" · ") %></p><% end %>
+    <% if truck_unit && detail[:trucks].any? %>
+      <p class="corridor-caption"><%= detail[:trucks].join(" · ") %></p>
+      <% if stage == :transit || stage == :queue %>
+        <div class="fleet-carrier-summary corridor-caption">
+          <strong><%= pluralize(detail[:trucks].size, "recorded carrier") %></strong>
+          <% detail[:estimated_arrivals].each do |date, quantity| %>
+            <span>ETA <%= date.strftime("%d %b") %> · <%= pluralize(quantity, "carrier") %><%= " (past estimate)" if fleet.imported_at && date < fleet.imported_at.to_date %></span>
+          <% end %>
+          <% if detail[:missing_estimates].positive? %><span>No ETA recorded for <%= pluralize(detail[:missing_estimates], "carrier") %>.</span><% end %>
+        </div>
+      <% end %>
+    <% end %>
     <% if truck_unit && detail[:without_truck].positive? %><p class="corridor-caption"><%= pluralize(detail[:without_truck], "vehicle") %> without a recorded carrier.</p><% end %>
     <% if stage == :transit && detail[:trucks].size > 40 %><p class="corridor-caption">Map displays 40 of <%= detail[:trucks].size %> carriers for readability.</p><% end %>
   <% end %>

@@ -343,8 +343,8 @@
 @keyframes car-depart{0%{opacity:0;transform:translateY(-6px)scale(.5)}30%{opacity:1}to{opacity:1;transform:translate(-34px,10px)scale(.91)}}
 @keyframes papers-slide{0%{opacity:0;transform:translate(-26px,17px)rotate(-13deg)}63%,to{opacity:1;transform:translate(1px,-12px)rotate(5deg)}}
 @keyframes papers-stamp{0%{opacity:0;scale:1.9}75%{opacity:1;scale:.93}to{opacity:1;scale:1}}
-.fleet-view .refined-map .scene-marker.stage-settled{transform:translate(-95%,5px)}
-.fleet-view .refined-map .scene-marker.stage-unsettled{transform:translate(1%,5px)}
+.fleet-view .refined-map .scene-marker.stage-settled{transform:translate(-95%,0px)}
+.fleet-view .refined-map .scene-marker.stage-unsettled{transform:translate(7%,0px)}
 .fleet-view .refined-map .scene-marker.stage-settled,.fleet-view .refined-map .scene-marker.stage-unsettled{width:clamp(72px,8vw,106px)}
 .fleet-view .refined-map .stage-settled .scene-marker-copy,.fleet-view .refined-map .stage-unsettled .scene-marker-copy{white-space:normal;text-align:left}
 .fleet-view .refined-map .fleet-map-key{left:auto;right:7px}
@@ -437,8 +437,8 @@
  .fleet-view .fleet-map-key{font-size:7px}
 }
 @media print{
- body:has(.fleet-view) .page-wrapper .menu-sidebar,body:has(.fleet-view) .page-wrapper .header-desktop,body:has(.fleet-view) .page-wrapper .header-mobile,body:has(.fleet-view) .page-wrapper footer:not(.fleet-footer){display:none!important}
- body:has(.fleet-view) .page-container,body:has(.fleet-view) .main-content,body:has(.fleet-view) .section__content{margin:0!important;padding:0!important}
+ body.fleet-brief-printing .page-wrapper .menu-sidebar,body.fleet-brief-printing .page-wrapper .header-desktop,body.fleet-brief-printing .page-wrapper .header-mobile,body.fleet-brief-printing .page-wrapper footer:not(.fleet-footer){display:none!important}
+ body.fleet-brief-printing .page-container,body.fleet-brief-printing .main-content,body.fleet-brief-printing .section__content{margin:0!important;padding:0!important}
  .fleet-view{border:0;container-type:normal;overflow:visible}
  .fleet-view .fleet-nav{display:none!important}
  .fleet-view .fleet-shell{width:100%}
@@ -451,3 +451,71 @@
 .fleet-view .fleet-project-link{color:inherit;text-decoration:none}
 .fleet-view .fleet-project-link:hover{text-decoration:underline;color:#215ed1}
 .fleet-view button:focus-visible,.fleet-view a:focus-visible{outline:2px solid #215ed1;outline-offset:2px}
+
+/* V2: size the original stage icons explicitly (the SVG default intrinsic
+   width caused the oversized icons in Desk). Keep each count at the right. */
+.fleet-view .fleet-list-main{gap:4px;min-width:0;align-items:center}
+.fleet-view .fleet-list-main>svg{display:block;width:16px;height:16px;flex:0 0 16px;max-width:16px;max-height:16px}
+.fleet-view .fleet-list-main>b{font-size:clamp(19px,2.4cqw,26px);font-weight:780;line-height:1;white-space:nowrap;margin-left:auto}
+.fleet-view .corridor-list button{padding:10px 9px 9px;min-height:72px;justify-content:flex-start;gap:7px;align-items:flex-start}
+.fleet-view .corridor-list .fleet-list-place{font-size:11px;line-height:1.28;font-weight:720;overflow-wrap:normal}
+.fleet-view .corridor-list .fleet-list-place small{font-size:10px;line-height:1.3;font-weight:600;margin-top:3px}
+.fleet-view .fleet-hero h1{font-weight:780;line-height:1.03}
+.fleet-view .refined-grid .fleet-map{aspect-ratio:124.8/84;height:auto;min-height:0}
+.fleet-view .refined-grid .fleet-map-label{font-size:1.8px;letter-spacing:.14px}
+.fleet-view .refined-map .scene-marker.stage-settled{transform:translate(-95%,0px)}
+.fleet-view .refined-map .scene-marker.stage-unsettled{transform:translate(7%,0px)}
+.fleet-view .warehouse-shelf-heading strong{display:flex;align-items:baseline;gap:2px;white-space:nowrap}
+.fleet-view .warehouse-shelf-heading strong small{font-size:9px}
+.fleet-view .fleet-selection .fleet-stage-note{font-size:12px;line-height:1.48}
+.fleet-view .corridor-break{grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr)}
+.fleet-view .corridor-break>div{min-width:0}
+.fleet-view .corridor-break li{gap:4px}
+.fleet-view .corridor-break li>b{flex-shrink:0}
+.fleet-view .corridor-break .model-line{display:grid;grid-template-columns:26px minmax(0,1fr) max-content;gap:4px;align-items:center;padding:3px 0}
+.fleet-view .refined-break .model-line .vehicle-profile{width:26px;height:18px}
+.fleet-view .corridor-break .model-line>span{display:block;min-width:0;overflow-wrap:break-word}
+.fleet-view .fleet-detail-links{margin-top:7px}
+.fleet-view.fleet-embedded{margin-bottom:20px;scroll-margin-top:85px}
+.fleet-view.fleet-embedded .fleet-shell{width:calc(100% - 24px)}
+.fleet-view.fleet-embedded .fleet-top .fleet-shell{min-height:52px}
+.fleet-view.fleet-embedded .fleet-hero{padding:15px 0 13px}
+.fleet-view.fleet-embedded .fleet-hero h1{font-size:clamp(32px,5.3cqw,55px)}
+.fleet-view.fleet-embedded .fleet-total strong{font-size:clamp(36px,5.9cqw,62px)}
+#cars-overview{scroll-margin-top:90px}
+@container (min-width:721px) and (max-width:850px){
+  .fleet-view .refined-grid{grid-template-columns:minmax(0,2.3fr) minmax(235px,1fr)}
+  .fleet-view .fleet-aside{display:flex;flex-direction:column}
+  .fleet-view .warehouse-shelf-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .fleet-view .corridor-list button{padding:8px 6px;min-height:68px}
+  .fleet-view .fleet-list-main>b{font-size:20px}
+  .fleet-view .corridor-list .fleet-list-place{font-size:10px}
+  .fleet-view .corridor-list .fleet-list-place small{font-size:9px}
+}
+@container (max-width:720px){
+  .fleet-view .refined-grid{grid-template-columns:minmax(0,1fr)}
+  .fleet-view .fleet-aside{display:flex;flex-direction:column}
+  .fleet-view .refined-map .scene-marker.stage-settled{transform:translate(-80%,-3px)}
+  .fleet-view .refined-map .scene-marker.stage-unsettled{transform:translate(12%,-3px)}
+}
+@container (max-width:530px){
+  .fleet-view .fleet-embedded .fleet-shell{width:calc(100% - 14px)}
+  .fleet-view .corridor-list{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .fleet-view .corridor-list button{min-height:58px;padding:7px 8px}
+  .fleet-view .refined-map .scene-marker.stage-settled{width:60px;transform:translate(-65%,-12px)}
+  .fleet-view .refined-map .scene-marker.stage-unsettled{width:62px;transform:translate(35%,-12px)}
+  .fleet-view .refined-grid .fleet-map-label{font-size:1.85px}
+}
+
+.fleet-view .fleet-carrier-summary{display:grid;gap:3px}
+.fleet-view .fleet-carrier-summary strong{font-weight:600}
+@media print{
+  body.fleet-brief-printing .main-content .container-fluid > :not(.fleet-view){display:none!important}
+}
+
+/* Keep the warehouse artwork within the map even at narrow Desk widths. */
+.fleet-view .refined-map .warehouse-map-control .stage-warehouse{width:clamp(52px,8.7cqw,112px);bottom:0}
+@container (max-width:530px){
+ .fleet-view .refined-map .warehouse-map-control .stage-warehouse{width:51px;bottom:-5px}
+ .fleet-view .refined-map .scene-marker-copy{white-space:normal}
+}

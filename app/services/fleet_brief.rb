@@ -1,3 +1,5 @@
+require "date"
+
 # Read-only projection of the six imported datasets. No snapshots are changed.
 # Shipment stages count VIN records, not PI planned quantities; carrier counts
 # are distinct referenced trucks. Estimated milestones never prove an arrival.
@@ -5,7 +7,7 @@ class FleetBrief
   STAGES = {
     warehouse: { zone: "KHORGOS, CHINA", place: "Supplier warehouse", label: "Not picked up · Khorgos warehouses", marker: "Warehouses", color: "#4c5f78" },
     queue: { zone: "KHORGOS, CHINA", place: "Khorgos customs", label: "At Khorgos customs", marker: "Customs", color: "#a55714" },
-    transit: { zone: "KHORGOS → SARAKHS", place: "In transit", label: "Khorgos to Sarakhs · in transit", marker: "In transit", color: "#215ed1" },
+    transit: { zone: "KHORGOS → SARAKHS", place: "In transit", label: "Nur Zholy to Sarakhs · in transit", marker: "In transit", color: "#215ed1" },
     iran: { zone: "SARAKHS, IRAN", place: "Arrived in Iran", label: "Arrived in Iran", marker: "Sarakhs · Iran", color: "#116b54" },
     unsettled: { zone: "IRAN · SALES", place: "Sold · not settled", label: "Sold, not fully settled", marker: "Awaiting payment", color: "#794b9a" },
     settled: { zone: "IRAN · SETTLEMENT", place: "Sold · fully settled", label: "Sold and fully settled", marker: "Fully paid", color: "#175d62" }
@@ -32,6 +34,7 @@ class FleetBrief
   def initialize(snapshot:, project: nil, imported_at: nil)
     @project = project
     @imported_at = imported_at
+    @report_date = imported_at ? imported_at.to_date : Date.today
     @project_records = rows(snapshot, 'CarProjects').to_h { |record| [identity(record.external_key), record] }
     @pis = rows(snapshot, 'PIs').to_h { |record| [identity(record.external_key), record.fields] }
     @trucks = rows(snapshot, 'Trucks').to_h { |record| [identity(record.external_key), record] }
@@ -120,27 +123,40 @@ class FleetBrief
     identity(value).sub(/\A\d+(?:\s*[-.:_)\]]+\s*|\s+|(?=[[:alpha:]]))/, '').strip
   end
 
+  def parsed_date(value)
+    Date.iso8601(value.to_s)
+  rescue ArgumentError
+    nil
+  end
+
+  def past_date?(value)
+    date = parsed_date(value)
+    date && date <= @report_date
+  end
+
   def actual?(record, column)
-    record && text(record.fields[column]) && !record.estimated?(column)
+    record && !record.estimated?(column) && past_date?(record.fields[column])
   end
 
   def classify(car)
     state = status(car[:status])
     return :cancelled if %w[cancel cancelled canceled].include?(state) || %w[cancel cancelled canceled].include?(identity(car[:hold]))
+    # The explicit vehicle status drives the existing Cars register. A stale
+    # truck milestone must not silently move a VIN to a different stage.
+    stage = STATUS_MAP[state]
+    return stage if stage
+
     truck = @trucks[identity(car[:truck])]
     delivery = @deliveries[identity(car[:delivery])]
-    # An explicit completed milestone overrides an earlier operational status.
-    return :iran if text(car[:delivered]) || actual?(delivery, 'Delivered') ||
-      actual?(delivery, 'Departed Sarakhs') || actual?(truck, 'Arrived Sarakhs') ||
-      actual?(truck, 'Customs Released')
-    stage = STATUS_MAP[state]
-    return :iran if stage == :iran
+    return :iran if past_date?(car[:delivered]) || actual?(delivery, 'Delivered') ||
+      actual?(delivery, 'Departed Sarakhs')
+    truck_stage = STATUS_MAP[status(truck&.fields&.fetch('Status', nil))]
+    return truck_stage if truck_stage
+    return :iran if actual?(truck, 'Arrived Sarakhs') || actual?(truck, 'Customs Released')
     return :transit if actual?(truck, 'Departed Nur Zholy') || actual?(truck, 'Arrived Nur Zholy') ||
       actual?(truck, 'Exited Khorgos')
-    return :transit if stage == :transit
     return :queue if actual?(truck, 'Queued at Khorgos') || actual?(truck, 'Picked Up')
-    return stage if stage
-    STATUS_MAP[status(truck&.fields&.fetch('Status', nil))] || :unknown
+    :unknown
   end
 
   def sort_counts(counts)
@@ -156,17 +172,26 @@ class FleetBrief
       project_counts = trucks.values.group_by { |load| load.map { |car| car[:project] }.uniq.sort.join(' / ') }.transform_values(&:size)
       model_counts = trucks.values.group_by do |load|
         models = load.group_by { |car| text(car[:model]) || 'Unspecified model' }.transform_values(&:size)
-        if models.size == 1
+        model_label = if models.size == 1
           models.keys.first
         else
           sort_counts(models).map { |name, quantity| "#{quantity} #{name}" }.join(' + ')
         end
+        company = text(@trucks[identity(load.first[:truck])]&.fields&.fetch('Transport Company', nil))
+        [company, model_label].compact.join(' · ')
       end.transform_values(&:size)
     else
       project_counts = cars.group_by { |car| car[:project] }.transform_values(&:size)
       model_counts = cars.group_by { |car| text(car[:model]) || 'Unspecified model' }.transform_values(&:size)
     end
+    # Only dates explicitly marked as estimated are shown as ETAs.
+    estimates = truck_keys.filter_map do |key|
+      truck = @trucks[identity(key)]
+      parsed_date(truck.fields['Arrived Sarakhs']) if truck && truck.estimated?('Arrived Sarakhs')
+    end
     { count: cars.size, trucks: truck_keys, projects: sort_counts(project_counts), models: sort_counts(model_counts),
+      estimated_arrivals: estimates.tally.sort_by(&:first),
+      missing_estimates: truck_keys.size - estimates.size,
       without_truck: cars.count { |car| !car[:truck] }, unit: truck_unit ? 'trucks' : 'vehicles' }
   end
 end

@@ -61,6 +61,8 @@ export default class extends Controller {
   }
 
   print() {
+    document.body.classList.add("fleet-brief-printing")
+    window.addEventListener("afterprint", () => document.body.classList.remove("fleet-brief-printing"), { once: true })
     window.print()
   }
 }

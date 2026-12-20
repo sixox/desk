@@ -8,9 +8,6 @@
   </div>
 
   <div class="page-header__actions">
-    <% if current_user.car_access? %>
-      <%= link_to "Fleet dashboard", root_path, class: "btn btn-sm btn-outline-primary" %>
-    <% end %>
     <span class="date-chip">
       <i class="fa-regular fa-calendar"></i>
       <%= Date.current.strftime("%A, %d %B %Y") %>
@@ -25,7 +22,12 @@
 
 
 <% if current_user.car_access? && (current_user.is_manager || current_user.ceo? || current_user.cob? || current_user.admin?) %>
-  <%= render 'cars/overview' %>
+  <section id="cars-overview" class="mb-3">
+    <div class="d-flex justify-content-end mb-2">
+      <%= link_to "New Cars dashboard", root_path(anchor: "cars-overview"), class: "btn btn-sm btn-outline-primary" %>
+    </div>
+    <%= render 'cars/overview' %>
+  </section>
 <% end %>
 
 <%= render "home/paid_pos" %>
