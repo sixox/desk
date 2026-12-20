@@ -1,0 +1,87 @@
+# Standalone: ruby test/services/fleet_brief_test.rb
+require "minitest/autorun"
+require_relative "../../app/services/fleet_brief"
+
+class FleetBriefTest < Minitest::Test
+  Record = Struct.new(:external_key, :fields) do
+    def estimated?(column)
+      fields.fetch("Estimated Dates", "").split(";").map(&:strip).include?(column)
+    end
+  end
+
+  def record(key, **data)
+    Record.new(key, data.transform_keys(&:to_s))
+  end
+
+  def snapshot
+    {
+      "PIs" => [record("PI-A", "Project No." => "SF 042", "Supplier" => "Alpha"),
+                record("PI-B", "Project No." => "SF 052", "Supplier" => "Beta")],
+      "CarProjects" => [record("SF 042"), record("SF 052")],
+      "Trucks" => [
+        record("T1", "Status" => "1 - Waiting for pickup"),
+        record("T2", "Status" => "2 - In Khorgos queue"),
+        record("T3", "Status" => "3 - To Sarakhs", "Arrived Sarakhs" => "2026-12-25", "Estimated Dates" => "Arrived Sarakhs"),
+        record("T4", "Status" => "3 - To Sarakhs", "Arrived Sarakhs" => "2026-12-19")
+      ],
+      "Cars" => [
+        record("VIN1", "PI No." => "PI-A", "Truck" => "T1", "Status" => "1. Waiting for pickup", "Brand" => "Toyota", "Model" => "Corolla"),
+        record("VIN2", "PI No." => "PI-A", "Truck" => "T1", "Status" => "Waiting for pickup", "Brand" => "Toyota", "Model" => "Corolla"),
+        record("VIN3", "PI No." => "PI-B", "Truck" => "T2", "Status" => "In Khorgos queue", "Brand" => "Toyota", "Model" => "Cross"),
+        record("VIN4", "PI No." => "PI-A", "Truck" => "T3", "Status" => "To Sarakhs", "Brand" => "Toyota", "Model" => "RAV4"),
+        record("VIN5", "PI No." => "PI-B", "Truck" => "T3", "Status" => "To Sarakhs", "Brand" => "Changan", "Model" => "CS55"),
+        record("VIN6", "PI No." => "PI-B", "Truck" => "T4", "Status" => "To Sarakhs", "Brand" => "Toyota", "Model" => "RAV4"),
+        record("VIN7", "Project No." => "SF 042", "Status" => "Delivered"),
+        record("VIN8", "Project No." => "SF 042", "Status" => "Mystery status"),
+        record("VIN9", "Project No." => "SF 042", "Status" => "Cancelled"),
+        record("VIN10", "PI No." => "PI-B", "Status" => "Waiting for pickup")
+      ]
+    }
+  end
+
+  def test_vehicle_and_unique_carrier_counts
+    data = FleetBrief.new(snapshot: snapshot)
+    assert_equal [3, 1, 2, 2], %i[warehouse queue transit iran].map { |stage| data.count(stage) }
+    assert_equal 6, data.open_count
+    assert_equal 3, data.open_truck_count
+    assert_equal 1, data.unclassified.size
+    assert_equal 1, data.excluded.size
+    assert_equal 1, data.detail(:warehouse)[:without_truck]
+    assert_equal :transit, data.initial_stage
+  end
+
+  def test_combined_projects_and_mixed_loads_do_not_double_count_truck
+    data = FleetBrief.new(snapshot: snapshot)
+    assert_equal [["SF 042 / SF 052",1]], data.detail(:transit)[:projects]
+    assert_equal [["1 Changan CS55 + 1 Toyota RAV4",1]], data.detail(:transit)[:models]
+    assert_equal ["T3"], data.detail(:transit)[:trucks]
+  end
+
+  def test_project_and_warehouse_scopes
+    data = FleetBrief.new(snapshot: snapshot, project: "sf 042")
+    assert_equal [2,0,1,1], %i[warehouse queue transit iran].map { |stage| data.count(stage) }
+    assert_equal ["Alpha"], data.warehouses.map { |warehouse| warehouse[:name] }
+    assert_equal 2, data.warehouses.first[:detail][:count]
+    assert_equal 1, data.unclassified.size
+    assert_equal "SF 042", data.project_record("sf 042").external_key
+  end
+
+  def test_settlement_is_not_inferred_from_delivered_or_supplier_balance
+    data = FleetBrief.new(snapshot: snapshot)
+    refute data.settlement_available?
+    assert_nil data.count(:settled)
+    assert_nil data.count(:unsettled)
+    assert_equal 2, data.count(:iran)
+  end
+
+  def test_empty_snapshot_and_estimated_arrival
+    data = FleetBrief.new(snapshot: {})
+    assert_equal 0, data.open_count
+    assert_equal 0, data.open_truck_count
+    assert_equal :iran, data.initial_stage
+    assert_empty data.warehouses
+    data = FleetBrief.new(snapshot: snapshot)
+    assert_includes data.detail(:transit)[:trucks], "T3"
+    refute_includes data.detail(:transit)[:trucks], "T4"
+  end
+end

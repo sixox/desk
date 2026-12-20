@@ -1,0 +1,13 @@
+<span class="fleet-art fleet-art-<%= kind %>" aria-hidden="true">
+  <%= image_tag "fleet/markers/#{kind}.png", class: "fleet-scene", width: 160, height: 90, alt: "" %>
+  <% if kind == :warehouse %>
+    <svg class="fleet-art-overlay" viewBox="0 0 160 90" focusable="false">
+      <g transform="translate(34 51)"><rect class="warehouse-door" width="24" height="25" rx="1.2" fill="#8eacc8" stroke="#254f74" stroke-width="1.6"/><path class="warehouse-door" d="M2 6h20M2 12h20M2 18h20" fill="none" stroke="#c8dcef" stroke-width="1.4"/></g>
+      <g transform="translate(45 72)"><g class="warehouse-exit-car"><ellipse cy="5" rx="17" ry="2.6" fill="#233953" opacity=".32"/><path d="M-16 3v-5l4-3 5-6H5l7 6 4 2v6z" fill="#f7fcff" stroke="#21496a" stroke-width="1.5" stroke-linejoin="round"/><path d="M-10-5l4-4h5v4zm11-4h4l5 4H1z" fill="#7dabcb"/><path d="M-15-1h4m24 0h3" stroke="#e4aa48" stroke-width="1.3"/><circle cx="-10" cy="3" r="3" fill="#183149"/><circle cx="9" cy="3" r="3" fill="#183149"/></g></g>
+    </svg>
+  <% elsif kind == :queue %>
+    <svg class="fleet-art-overlay" viewBox="0 0 160 90" focusable="false">
+      <g transform="translate(82 18)"><g class="customs-paper"><path d="M0 5h21l7 7v27H0z" fill="#dbb483" stroke="#82532d" stroke-width="1.6" transform="rotate(-12 14 21)"/><path d="M3 2h21l7 7v27H3z" fill="#fff1d7" stroke="#82532d" stroke-width="1.6" stroke-linejoin="round"/><path d="M24 2v8h7M9 14h14M9 20h10M9 26h8" fill="none" stroke="#a76d3b" stroke-width="1.4" stroke-linecap="round"/><g class="customs-stamp" transform="translate(28 30)"><circle r="9" fill="#4b8d70" stroke="#fff1d7" stroke-width="1.4"/><path d="m-4 0 3 3 5-6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></g></g>
+    </svg>
+  <% end %>
+</span>

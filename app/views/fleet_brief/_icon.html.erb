@@ -1,0 +1,9 @@
+<% paths = {
+  warehouse: "M3 21V8l9-5 9 5v13M7 21V11h10v10M7 15h10M7 18h10",
+  queue: "M3 21V8h18v13M7 8v-4h10v4M2 21h20M7 21v-8h10v8",
+  transit: "M2 7h13v11H2zM15 11h4l3 4v3h-7M7 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM18 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z",
+  iran: "M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0ZM14.5 10a2.5 2.5 0 1 0-5 0 2.5 2.5 0 0 0 5 0Z",
+  unsettled: "M4 6h16v13H4zM4 10h16M8 15h5",
+  settled: "M3 12l6 6L21 6"
+} %>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="<%= paths.fetch(stage) %>"/></svg>

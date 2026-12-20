@@ -45,7 +45,7 @@
               <td><% if transaction_type == "PaymentOrder" %><%= link_to "PO ##{transaction.transactionable_id}", payment_order_path(transaction.transactionable_id) %><% else %><span class="fw-semibold"><%= transaction_label %></span> <span class="text-muted">#<%= transaction.transactionable_id %></span><% end %>
                 <% if transaction_type == "Swift" && (swift = @ledger_swifts[transaction.transactionable_id]) %>
                   <div class="small mt-1">
-                    <% if swift.car_project %><%= link_to "Car · #{swift.car_project.external_key}", car_path(swift.car_project, anchor: "project-swifts") %>
+                    <% if swift.car_project %><%= link_to "Car · #{swift.car_project.external_key}", car_path(swift.car_project, view: "classic", anchor: "project-swifts") %>
                     <% elsif (project = swift.ci&.project || swift.project) %><%= link_to project.number, project_path(project) %>
                     <% else %><span class="text-muted">No project linked</span><% end %>
                   </div>

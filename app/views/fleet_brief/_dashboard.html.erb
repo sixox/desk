@@ -1,0 +1,135 @@
+<%
+  initial = fleet.initial_stage
+  # The same projection and geometry from the original Fleet Brief.
+  project_point = ->(lon, lat) { [(lon + 180) * 3.2, (90 - lat) * 4] }
+  kh = project_point.call(80.42, 44.21)
+  sa = project_point.call(61.16, 36.54)
+  ir = project_point.call(53.5, 32)
+  middle = project_point.call(70.9, 42.15)
+  wh = [kh[0] + 11, kh[1] - 6]
+  pos = ->(point) { "left:#{((point[0] - 729.6) / 124.8 * 100).round(4)}%;top:#{((point[1] - 164) / 84 * 100).round(4)}%;" }
+  route = "M #{kh.join(' ')} C #{project_point.call(74,44.6).join(' ')},#{project_point.call(72.5,43.2).join(' ')},#{middle.join(' ')} S #{project_point.call(63.8,40.5).join(' ')},#{sa.join(' ')}"
+  iran_route = "M #{sa.join(' ')} Q #{project_point.call(56.5,34.2).join(' ')},#{ir.join(' ')}"
+  points = { queue: kh, transit: middle, iran: sa, unsettled: ir, settled: ir }
+  count_label = ->(stage) { fleet.count(stage).nil? ? "—" : number_with_delimiter(fleet.count(stage)) }
+  trucks = fleet.detail(:transit)[:trucks].first(40)
+  action = "click->fleet-brief#select mouseenter->fleet-brief#preview mouseleave->fleet-brief#restore focus->fleet-brief#preview blur->fleet-brief#restore"
+%>
+<div class="fleet-view" lang="en" dir="ltr" data-controller="fleet-brief" data-fleet-brief-initial-value="<%= initial %>">
+  <header class="fleet-top">
+    <div class="fleet-shell">
+      <%= link_to cars_path, class: "fleet-logo", aria: { label: "Ziggurat Fleet Monitor" } do %>
+        <i><svg viewBox="0 0 26 26" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><path d="M3 7h20L5 20h18M3 12h8M16 15h7" stroke-linecap="round" stroke-linejoin="round"/></svg></i>
+        <span><strong>ZIGGURAT</strong><small>VEHICLE IMPORTS</small></span>
+      <% end %>
+      <nav class="fleet-nav" aria-label="Fleet dashboard navigation">
+        <% navigation.each do |label, path| %><%= link_to label, path %><% end %>
+        <button type="button" class="fleet-print" data-action="fleet-brief#print">Print / PDF</button>
+      </nav>
+    </div>
+  </header>
+  <div class="fleet-shell">
+    <div class="fleet-hero">
+      <div>
+        <p class="fleet-kicker"><i></i> EXECUTIVE BRIEF <span>/</span> <%= fleet.project ? fleet.project : "OPEN SHIPMENTS" %></p>
+        <h1>Fleet in motion.</h1>
+        <p><%= count_label.call(:warehouse) %> vehicles in the warehouse · <%= count_label.call(:queue) %> in Khorgos customs · <%= count_label.call(:transit) %> en route to Sarakhs.</p>
+      </div>
+      <div class="fleet-total"><span>VEHICLES IN OPEN SHIPMENTS</span><strong><%= number_with_delimiter(fleet.open_count) %></strong><small><%= pluralize(fleet.open_truck_count, "truck") %> · <%= fleet.detail(:warehouse)[:trucks].size %> warehouse / <%= fleet.detail(:queue)[:trucks].size %> customs / <%= fleet.detail(:transit)[:trucks].size %> en route</small></div>
+    </div>
+    <div class="fleet-report-line">
+      <span>CSV snapshot imported <b><%= fleet.imported_at ? fleet.imported_at.strftime("%d %b %Y, %H:%M") : "Not recorded" %></b></span>
+      <span>CHINA <i aria-hidden="true">→</i> IRAN</span>
+    </div>
+    <% if fleet.unclassified.any? || fleet.excluded.any? %>
+      <div class="fleet-unclassified"><% if fleet.unclassified.any? %><%= pluralize(fleet.unclassified.size, "vehicle") %> with unclassified status (<%= fleet.status_summary.map { |status, quantity| "#{status}: #{quantity}" }.join(" · ") %>) not included in the route totals. <% end %><% if fleet.excluded.any? %><%= pluralize(fleet.excluded.size, "cancelled vehicle") %> excluded. <% end %><%= link_to "Review register", cars_path(view: "classic", tab: "Cars", project: fleet.project) %></div>
+    <% end %>
+    <div class="fleet-grid corridor-grid refined-grid">
+      <div class="fleet-map-column">
+        <section class="fleet-map-card" aria-labelledby="fleet-route-head">
+          <div class="fleet-card-head"><div><h2 id="fleet-route-head">Khorgos to Sarakhs</h2><p>Supplier warehouses → Khorgos customs → Sarakhs, Iran</p></div></div>
+          <div class="fleet-map corridor-map refined-map" style="background-image:url('<%= asset_path("fleet/corridor.svg") %>')">
+            <svg class="fleet-lines" viewBox="729.6 164 124.8 84" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+              <% [["KAZAKHSTAN",65.4,47],["WESTERN CHINA",82,38],["UZBEKISTAN",58.5,41.2],["IRAN",52,29.4]].each do |name, lon, lat| %>
+                <% x,y = project_point.call(lon,lat) %><text x="<%= x %>" y="<%= y %>" text-anchor="middle" class="fleet-map-label"><%= name %></text>
+              <% end %>
+              <path class="warehouse-connector" d="M <%= wh.join(' ') %> Q <%= wh[0] %> <%= kh[1] %>, <%= kh.join(' ') %>" vector-effect="non-scaling-stroke"/>
+              <path d="<%= route %>" class="fleet-route-halo" vector-effect="non-scaling-stroke"/>
+              <path d="<%= route %>" class="fleet-route fleet-route-transit" vector-effect="non-scaling-stroke"/>
+              <path d="<%= iran_route %>" class="corridor-status-line" vector-effect="non-scaling-stroke"/>
+              <% trucks.each_with_index do |truck, i| %>
+                <g class="fleet-runner">
+                  <image href="<%= asset_path("fleet/markers/carrier.png") %>" x="-4.42" y="-3.28" width="8.84" height="4.972"/>
+                  <animateMotion path="<%= route %>" dur="40s" rotate="auto-reverse" begin="<%= -40.0 * i / trucks.size %>s" repeatCount="indefinite" calcMode="paced"/>
+                </g>
+                <%# Print/reduced-motion carriers on the true illustrative route. %>
+                <% fraction = (i + 1.0) / (trucks.size + 1) %>
+                <image class="fleet-static-runner" href="<%= asset_path("fleet/markers/carrier.png") %>" x="<%= kh[0] + (sa[0] - kh[0]) * fraction - 4.42 %>" y="<%= kh[1] + (sa[1] - kh[1]) * fraction - 3.28 %>" width="8.84" height="4.972"/>
+              <% end %>
+            </svg>
+            <% [[wh,"Supplier warehouses","stock"],[kh,"Khorgos customs","khorgos"],[sa,"Sarakhs","sarakhs"],[ir,"Central Iran","central"]].each do |point,label,name| %>
+              <div class="corridor-anchor anchor-<%= name %>" aria-hidden="true" style="<%= pos.call(point) %>"><b><%= label %></b><i></i></div>
+            <% end %>
+            <div class="warehouse-map-control" style="<%= pos.call(wh) %>" data-action="mouseenter->fleet-brief#openWarehouses mouseleave->fleet-brief#closeWarehouses keydown.esc->fleet-brief#closeWarehouses">
+              <button type="button" class="corridor-badge stage-warehouse scene-marker" style="--tone:<%= FleetBrief::STAGES[:warehouse][:color] %>" data-fleet-brief-target="button warehouseButton" data-key="warehouse" data-stage="warehouse" data-active="<%= initial == :warehouse %>" aria-expanded="false" aria-controls="fleet-warehouse-popover" aria-pressed="<%= initial == :warehouse %>" data-action="click->fleet-brief#toggleWarehouses focus->fleet-brief#preview blur->fleet-brief#restore">
+                <%= render "fleet_brief/marker", kind: :warehouse %><span class="scene-marker-copy">Warehouses <b><%= count_label.call(:warehouse) %></b></span>
+              </button>
+              <div class="warehouse-map-popover" id="fleet-warehouse-popover" data-fleet-brief-target="popover" hidden>
+                <h3>Khorgos warehouses <b><%= count_label.call(:warehouse) %></b></h3>
+                <% fleet.warehouses.each do |warehouse| %>
+                  <button type="button" data-fleet-brief-target="button" data-key="<%= warehouse[:id] %>" data-stage="warehouse" aria-pressed="false" data-action="<%= action %>">
+                    <span class="warehouse-popover-company"><strong><%= warehouse[:name] %></strong><b><%= warehouse[:detail][:count] %></b></span>
+                    <span class="warehouse-popover-models"><%= pluralize(warehouse[:detail][:trucks].size, "truck") %></span>
+                  </button>
+                <% end %>
+                <% if fleet.warehouses.empty? %><p>No warehouse vehicles.</p><% end %>
+              </div>
+            </div>
+            <% FleetBrief::STAGES.except(:warehouse).each do |stage,spec| %>
+              <button type="button" class="corridor-badge stage-<%= stage %> <%= "scene-marker" unless stage == :transit %>" style="--tone:<%= spec[:color] %>;<%= pos.call(points.fetch(stage)) %>" data-fleet-brief-target="button" data-key="<%= stage %>" data-stage="<%= stage %>" data-active="<%= initial == stage %>" aria-pressed="<%= initial == stage %>" aria-label="<%= spec[:label] %>: <%= fleet.count(stage).nil? ? "not recorded" : "#{fleet.count(stage)} vehicles" %>" data-action="<%= action %>">
+                <% if stage == :transit %>
+                  <%= render "fleet_brief/icon", stage: stage %><span><%= spec[:marker] %></span><b><%= count_label.call(stage) %></b>
+                  <% if fleet.detail(stage)[:trucks].any? %><small class="transit-carriers"><%= pluralize(fleet.detail(stage)[:trucks].size,"carrier") %></small><% end %>
+                <% else %>
+                  <%= render "fleet_brief/marker", kind: stage %><span class="scene-marker-copy"><%= spec[:marker] %> <b><%= count_label.call(stage) %></b></span>
+                <% end %>
+              </button>
+            <% end %>
+            <div class="fleet-map-key"><i></i> Illustrative route · not GPS</div>
+          </div>
+          <div class="fleet-route-list corridor-list" aria-label="Shipment and sales stages">
+            <% FleetBrief::STAGES.each do |stage,spec| %>
+              <button type="button" style="--tone:<%= spec[:color] %>" data-fleet-brief-target="button" data-key="<%= stage %>" data-stage="<%= stage %>" data-active="<%= stage == initial %>" aria-pressed="<%= stage == initial %>" data-action="<%= action %>">
+                <span class="fleet-list-main"><%= render "fleet_brief/icon", stage: stage %><b><%= count_label.call(stage) %></b></span>
+                <span class="fleet-list-place"><%= spec[:place] %><% if FleetBrief::OPEN_STAGES.include?(stage) %><small style="display:block"><%= pluralize(fleet.detail(stage)[:trucks].size,"truck") %></small><% elsif fleet.count(stage).nil? %><small style="display:block">Not recorded</small><% end %></span>
+              </button>
+            <% end %>
+          </div>
+        </section>
+      </div>
+      <aside class="fleet-aside" aria-label="Warehouses and stage details">
+        <section class="warehouse-shelf" aria-labelledby="fleet-warehouse-head">
+          <div class="warehouse-shelf-heading">
+            <div><h2 id="fleet-warehouse-head">Khorgos warehouses</h2><p><%= fleet.warehouses.any? ? "Stock awaiting pickup by supplier." : "No vehicles awaiting pickup." %></p></div>
+            <strong><%= count_label.call(:warehouse) %><small> Vehicles · <%= pluralize(fleet.detail(:warehouse)[:trucks].size,"truck") %></small></strong>
+          </div>
+          <% if fleet.warehouses.any? %>
+            <div class="warehouse-shelf-grid">
+              <% fleet.warehouses.each do |warehouse| %>
+                <button type="button" class="warehouse-company" data-fleet-brief-target="button" data-key="<%= warehouse[:id] %>" data-stage="warehouse" aria-pressed="false" data-active="false" data-action="<%= action %>">
+                  <span><%= render "fleet_brief/marker", kind: :warehouse %><b><%= number_with_delimiter(warehouse[:detail][:count]) %></b></span>
+                  <strong><%= warehouse[:name] %> · <%= pluralize(warehouse[:detail][:trucks].size,"truck") %></strong>
+                </button>
+              <% end %>
+            </div>
+          <% end %>
+        </section>
+        <div data-fleet-brief-target="details" aria-live="polite">
+          <% FleetBrief::STAGES.each_key do |stage| %><%= render "fleet_brief/stage_detail", stage: stage, fleet: fleet, warehouse: nil %><% end %>
+          <% fleet.warehouses.each do |warehouse| %><%= render "fleet_brief/stage_detail", stage: :warehouse, fleet: fleet, warehouse: warehouse %><% end %>
+        </div>
+      </aside>
+    </div>
+    <footer class="fleet-footer"><span>Truck positions are illustrative. An arrival estimate is not proof of border crossing.</span><a target="_blank" rel="noopener noreferrer" href="https://www.naturalearthdata.com/">Map data: Natural Earth</a></footer>
+  </div>
+</div>

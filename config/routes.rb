@@ -7,6 +7,7 @@ Rails.application.routes.draw do
   get 'payroll_attendances/show'
   get 'home/index', to: 'home#index'  # Ensure this route exists
   get 'home/dashboard', to: 'home#dashboard'  # This should also exist
+  get 'home/dashboard/previous', to: 'home#previous_dashboard', as: :previous_dashboard
   get 'home/dashboard'
   get 'game/quardo'
   get 'project_login', to: 'projects#project_login'

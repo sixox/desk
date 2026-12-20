@@ -16,6 +16,10 @@ class CarsController < ApplicationController
 
   def index
     @snapshot = CarImportRecord.snapshot
+    unless classic_view?
+      @fleet = FleetBrief.new(snapshot: @snapshot, imported_at: CarImportRecord.last_import_at(@snapshot))
+      return render :fleet
+    end
     @tab = (['Projects'] + CarImportRecord::HEADERS.keys).include?(params[:tab]) ? params[:tab] : 'Projects'
     @project = params[:project].to_s.presence
     @pi = params[:pi].to_s.presence
@@ -78,6 +82,10 @@ class CarsController < ApplicationController
     @car_project = CarImportRecord.car_projects.find(params[:id])
     @project_number = @car_project.external_key
     @snapshot = CarImportRecord.snapshot
+    unless classic_view? || !@car_project.active?
+      @fleet = FleetBrief.new(snapshot: @snapshot, project: @project_number, imported_at: CarImportRecord.last_import_at(@snapshot))
+      return render :fleet
+    end
     @project_pis = @snapshot.fetch('PIs', []).select do |record|
       CarImportRecord.identity(record.fields['Project No.']) == CarImportRecord.identity(@project_number)
     end
@@ -127,15 +135,21 @@ class CarsController < ApplicationController
     files = params[:files]
     raise CarImportRecord::ImportError, 'Select all six CSV files' unless files.is_a?(ActionController::Parameters)
     counts = CarImportRecord.import!(files, user: current_user)
-    redirect_to cars_path, notice: "Snapshot updated: #{counts.map { |name, count| "#{name}: #{count}" }.join(' · ')}", status: :see_other
+    redirect_to cars_path(view: "classic"), notice: "Snapshot updated: #{counts.map { |name, count| "#{name}: #{count}" }.join(' · ')}", status: :see_other
   rescue CarImportRecord::ImportError => e
-    redirect_to cars_path, alert: e.message, status: :see_other
+    redirect_to cars_path(view: "classic"), alert: e.message, status: :see_other
   rescue ActiveRecord::ActiveRecordError => e
     Rails.logger.error("Cars import failed: #{e.class}")
-    redirect_to cars_path, alert: 'Import failed. Existing data was not changed.', status: :see_other
+    redirect_to cars_path(view: 'classic'), alert: 'Import failed. Existing data was not changed.', status: :see_other
   end
 
   private
+
+  # Every existing filtered or paginated link continues to open the register,
+  # including links from payment orders or the previous dashboard.
+  def classic_view?
+    params[:view] == "classic" || %i[tab project pi search status page].any? { |key| params[key].present? }
+  end
 
   def filter_and_sort_statuses(rows)
     return rows unless CarImportRecord::HEADERS.fetch(@tab).include?('Status')

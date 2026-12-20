@@ -10,6 +10,15 @@ class HomeController < ApplicationController
   end
 
   def dashboard
+    # Cars data is visible only to existing car-access users. Other users
+    # continue to get exactly the original dashboard/index behavior.
+    return previous_dashboard unless current_user.car_access?
+
+    snapshot = CarImportRecord.snapshot
+    @fleet = FleetBrief.new(snapshot: snapshot, imported_at: CarImportRecord.last_import_at(snapshot))
+  end
+
+  def previous_dashboard
 
     if current_user.is_manager || current_user.id == 5
       
@@ -242,6 +251,7 @@ class HomeController < ApplicationController
 @customer_portfolio = Customer360::Portfolio.new
 
 load_project_dashboard
+    render :previous_dashboard
 # Force calculations
 
 

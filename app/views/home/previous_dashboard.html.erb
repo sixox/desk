@@ -1,0 +1,55 @@
+
+<div class="page-header">
+  <div>
+    <h1>Company Overview</h1>
+    <p class="subtitle">
+      Your company's financial and operational overview.
+    </p>
+  </div>
+
+  <div class="page-header__actions">
+    <% if current_user.car_access? %>
+      <%= link_to "Fleet dashboard", root_path, class: "btn btn-sm btn-outline-primary" %>
+    <% end %>
+    <span class="date-chip">
+      <i class="fa-regular fa-calendar"></i>
+      <%= Date.current.strftime("%A, %d %B %Y") %>
+    </span>
+  </div>
+</div>
+
+<%= render "home/vacation" %>
+<%= render "home/crm_overview" %>
+
+<%= render "home/project_overview" %>
+
+
+<% if current_user.car_access? && (current_user.is_manager || current_user.ceo? || current_user.cob? || current_user.admin?) %>
+  <%= render 'cars/overview' %>
+<% end %>
+
+<%= render "home/paid_pos" %>
+
+<%= render "home/pos_diagram" %>
+
+<%= render "home/pos_transactions" %>
+
+<%= render "home/banks" %>
+
+<div class="row row-tight">
+  <div class="col-12 col-xl-4">
+    <%= render "home/pis" %>
+  </div>
+
+  <div class="col-12 col-xl-4">
+    <%= render "home/cis" %>
+  </div>
+
+  <div class="col-12 col-xl-4">
+    <%= render "home/swifts" %>
+  </div>
+</div>
+
+<%= render "home/pi_quantity_chart" %>
+
+<%= render "home/customers" %>

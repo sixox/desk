@@ -185,7 +185,7 @@ class SwiftsController < ApplicationController
 
   def swift_destination
     if @swift.car_project_id.present?
-      car_path(@swift.car_project_id, anchor: 'project-swifts')
+      car_path(@swift.car_project_id, view: "classic", anchor: 'project-swifts')
     elsif action_name == 'create' && @project.present?
       project_path(@project)
     else

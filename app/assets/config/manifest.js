@@ -8,6 +8,7 @@
  //= link css/font-face.css
  //= link css/theme.css
  //= link css/app.css
+ //= link fleet_brief.css
  //= link vendor/fontawesome-7.3.1/css/all.min.css
  //= link vendor/css-hamburgers/hamburgers.min.css
 

@@ -25,7 +25,10 @@ owners = @project_pis.filter_map { |r| r.fields['Owner'].presence }.uniq
 suppliers = @project_pis.filter_map { |r| r.fields['Supplier'].presence }.uniq
 %>
 <div class="carops pb-4">
-  <div class="small mb-3"><%= link_to cars_path, class: 'text-secondary' do %><i class="fa-solid fa-arrow-left me-1"></i> Cars<% end %> <span class="text-muted mx-1">/</span> <%= @project_number %></div>
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div class="small"><%= link_to cars_path(view: "classic"), class: 'text-secondary' do %><i class="fa-solid fa-arrow-left me-1"></i> Cars<% end %> <span class="text-muted mx-1">/</span> <%= @project_number %></div>
+    <% if @car_project.active? %><%= link_to "Fleet dashboard for this project", car_path(@car_project), class: "carops-button" %><% end %>
+  </div>
   
 <section class="rounded-3 p-3 p-md-4 mb-3 text-white" style="background:linear-gradient(120deg,#1d3046,#2e4f67);box-shadow:0 6px 22px rgba(30,49,70,.15);">
   <div class="d-flex justify-content-between align-items-start gap-3 flex-wrap">
