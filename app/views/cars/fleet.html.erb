@@ -1,7 +1,7 @@
 <% if @car_project %>
-  <% navigation = [["All fleet", cars_path], ["Previous project view", car_path(@car_project, view: "classic")], ["Finance / SWIFTs", car_path(@car_project, view: "classic", anchor: "project-finance")], ["Projects & records", cars_path(view: "classic")]] %>
+  <% navigation = [["All fleet", cars_path(view: "fleet")], ["Project records", car_path(@car_project)], ["Finance / SWIFTs", car_path(@car_project, anchor: "project-finance")], ["Cars", cars_path]] %>
 <% else %>
-  <% navigation = [["Previous version / projects", cars_path(view: "classic")]] %>
-  <% navigation << ["Update CSV data", cars_path(view: "classic", anchor: "carops-upload")] if current_user.id == 31 %>
+  <% navigation = [["Cars / projects", cars_path]] %>
+  <% navigation << ["Update CSV data", cars_path(anchor: "carops-upload")] if current_user.id == 31 %>
 <% end %>
 <%= render "fleet_brief/dashboard", fleet: @fleet, navigation: navigation %>

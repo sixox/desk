@@ -44,8 +44,10 @@ chart_background = segments.empty? ? '#e9edf3' : "conic-gradient(#{segments.join
   </span>
 </h2>
       </div>
-      <%= link_to cars_path, class: 'carops-button' do %>
-      <i class="fa-solid fa-car-side"></i> Open Cars
+      <% unless local_assigns[:on_cars_page] %>
+        <%= link_to cars_path, class: 'carops-button' do %>
+          <i class="fa-solid fa-car-side"></i> Open Cars
+        <% end %>
       <% end %>
     </header>
 

@@ -16,7 +16,7 @@ class CarsController < ApplicationController
 
   def index
     @snapshot = CarImportRecord.snapshot
-    unless classic_view?
+    if fleet_view?
       @fleet = FleetBrief.new(snapshot: @snapshot, imported_at: CarImportRecord.last_import_at(@snapshot))
       return render :fleet
     end
@@ -83,7 +83,7 @@ class CarsController < ApplicationController
     @car_project = CarImportRecord.car_projects.find(params[:id])
     @project_number = @car_project.external_key
     @snapshot = CarImportRecord.snapshot
-    unless classic_view? || !@car_project.active?
+    if fleet_view? && @car_project.active?
       @fleet = FleetBrief.new(snapshot: @snapshot, project: @project_number, imported_at: CarImportRecord.last_import_at(@snapshot))
       return render :fleet
     end
@@ -133,6 +133,19 @@ class CarsController < ApplicationController
     @records = Kaminari.paginate_array(rows).page(params[:page]).per(25)
   end
 
+  # Export the whole current snapshot (or just the requested project), never
+  # merely the currently paginated rows. Existing car-access rules apply.
+  def export_vins
+    project_record = CarImportRecord.car_projects.find(params[:project_id].to_s) if params[:project_id].present?
+    snapshot = CarImportRecord.snapshot
+    export = CarVinExport.new(snapshot: snapshot, project: project_record&.external_key)
+    suffix = project_record ? "-project-#{project_record.id}" : ""
+    response.headers["Cache-Control"] = "private, no-store"
+    send_data export.xlsx,
+              filename: "vehicle-vins#{suffix}-#{Date.current.iso8601}.xlsx",
+              type: CarVinExport::CONTENT_TYPE, disposition: "attachment"
+  end
+
   def import
     files = params[:files]
     raise CarImportRecord::ImportError, 'Select all six CSV files' unless files.is_a?(ActionController::Parameters)
@@ -147,10 +160,11 @@ class CarsController < ApplicationController
 
   private
 
-  # Every existing filtered or paginated link continues to open the register,
-  # including links from payment orders or the previous dashboard.
-  def classic_view?
-    params[:view] == "classic" || %i[tab project pi search status page fleet_stage].any? { |key| params[key].present? }
+  # The traditional Cars register and project pages are now the defaults.
+  # Only an explicit Fleet Dashboard link opens the map. All old filtered,
+  # paginated and view=classic links retain their register behavior.
+  def fleet_view?
+    params[:view] == "fleet" && %i[tab project pi search status page fleet_stage].none? { |key| params[key].present? }
   end
 
   # Map detail links and register rows must use the exact same VIN selection.

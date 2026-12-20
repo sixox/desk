@@ -9,7 +9,12 @@
     </div>
 
     <div class="d-flex align-items-center gap-2 flex-wrap">
-      <%= link_to "Fleet dashboard", cars_path, class: "carops-button" %>
+      <%= link_to cars_path(view: "fleet"), class: "carops-button" do %>
+        <i class="fa-solid fa-map-location-dot" aria-hidden="true"></i> Fleet dashboard
+      <% end %>
+      <%= link_to export_vins_cars_path, class: "carops-button carops-button-export", data: {turbo: false}, title: "Download all current VIN records as Excel" do %>
+        <i class="fa-solid fa-file-excel" aria-hidden="true"></i> Export VINs
+      <% end %>
     <% if current_user.id == 31 %>
 
       <a href="#carops-upload" class="carops-button">
@@ -76,7 +81,7 @@
     </details>
 
   <% end %>
-  <%= render 'cars/overview', snapshot: @snapshot, compact: false %>
+  <%= render 'cars/overview', snapshot: @snapshot, compact: false, on_cars_page: true %>
   <section class="carops-panel">
     <nav class="carops-tabs" aria-label="Cars datasets">
       <% (['Projects'] + CarImportRecord::HEADERS.keys).each do |tab| %>
@@ -140,7 +145,7 @@
                     <% if value.present? && record.estimated?(column) %><span class="carops-estimate" title="Estimated date">Est.</span><% end %>
                   </td>
                 <% end %>
-                <td><details class="carops-record-details"><summary>View all</summary><dl><% CarImportRecord::HEADERS.fetch(@tab).each do |column| %><dt><%= column %></dt><dd><%= record.fields[column].nil? ? '—' : record.fields[column] %><% if record.fields[column].present? && record.estimated?(column) %> <span class="carops-estimate">Est.</span><% end %></dd><% end %></dl></details></td>
+                <td><%= render "cars/record_details", record: record, dataset: @tab %></td>
                 <% if @tab == 'PIs' %>
                   <td>
                     <% linked = @linked_pos.fetch(record.id, []) %>

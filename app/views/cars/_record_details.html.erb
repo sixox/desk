@@ -1,0 +1,51 @@
+<%
+  fields = record.fields
+  title = {
+    "PIs" => "Purchase PI details", "Cars" => "Vehicle details",
+    "Trucks" => "Truck details", "Deliveries" => "Delivery details",
+    "Events" => "Event details", "Incidents" => "Incident details"
+  }.fetch(dataset)
+  context_fields = {
+    "PIs" => ["PI No.", "Project No."], "Cars" => ["VIN", "Brand", "Model"],
+    "Trucks" => ["Truck", "Transport Company"], "Deliveries" => ["Delivery", "Destination"],
+    "Events" => ["Event Type", "VIN", "Truck", "Date"], "Incidents" => ["VIN", "Truck", "Date Found"]
+  }.fetch(dataset)
+  context = context_fields.filter_map { |column| fields[column].presence }.uniq.join(" · ")
+  dialog_id = dom_id(record, :carops_details)
+  estimated = fields["Estimated Dates"].to_s.split(";").map(&:strip)
+  narrative_fields = ["Details", "Description", "Notes", "Next Step", "Action Needed", "Action Done"]
+  short_fields, long_fields = CarImportRecord::HEADERS.fetch(dataset).partition { |column| !narrative_fields.include?(column) }
+%>
+<div class="carops-record-view" data-controller="car-record-details" data-action="turbo:before-cache@document->car-record-details#close">
+  <button type="button" class="carops-detail-trigger"
+          aria-haspopup="dialog" aria-controls="<%= dialog_id %>"
+          data-car-record-details-target="trigger" data-action="car-record-details#open">
+    <i class="fa-solid fa-eye" aria-hidden="true"></i><span>Details</span>
+  </button>
+  <dialog id="<%= dialog_id %>" class="carops-record-dialog"
+          aria-labelledby="<%= dialog_id %>_title"
+          data-car-record-details-target="dialog"
+          data-action="click->car-record-details#dismissBackdrop close->car-record-details#restoreFocus">
+    <header class="carops-record-dialog-header">
+      <div class="carops-record-title">
+        <h2 id="<%= dialog_id %>_title"><%= title %></h2>
+        <% if context.present? %><p><%= context %></p><% end %>
+      </div>
+      <button type="button" class="carops-record-close" aria-label="Close details"
+              data-action="car-record-details#close" autofocus>
+        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+      </button>
+    </header>
+    <div class="carops-record-dialog-body">
+      <dl class="carops-record-grid">
+        <% (short_fields + long_fields).each do |column| %>
+          <% value = fields[column] %>
+          <div class="carops-record-field<%= " is-wide" if narrative_fields.include?(column) %>">
+            <dt><%= column %><% if value.present? && estimated.include?(column) %><span class="carops-estimate" title="Estimated date">Est.</span><% end %></dt>
+            <dd class="<%= "is-missing" if value.nil? || value.to_s.empty? %>"><%= value.nil? || value.to_s.empty? ? "—" : value %></dd>
+          </div>
+        <% end %>
+      </dl>
+    </div>
+  </dialog>
+</div>

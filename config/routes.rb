@@ -112,6 +112,7 @@ Rails.application.routes.draw do
   resources :suppliers
   resources :cars, only: [:index, :show] do
     collection do
+      get :export_vins
       post :import
     end
 

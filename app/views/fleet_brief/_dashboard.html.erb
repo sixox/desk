@@ -18,7 +18,7 @@
 <div id="cars-overview" class="fleet-view <%= "fleet-embedded" if local_assigns[:embedded] %>" lang="en" dir="ltr" data-controller="fleet-brief" data-fleet-brief-initial-value="<%= initial %>">
   <header class="fleet-top">
     <div class="fleet-shell">
-      <%= link_to cars_path, class: "fleet-logo", aria: { label: "Ziggurat Fleet Monitor" } do %>
+      <%= link_to cars_path(view: "fleet"), class: "fleet-logo", aria: { label: "Ziggurat Fleet Monitor" } do %>
         <i><svg viewBox="0 0 26 26" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><path d="M3 7h20L5 20h18M3 12h8M16 15h7" stroke-linecap="round" stroke-linejoin="round"/></svg></i>
         <span><strong>ZIGGURAT</strong><small>VEHICLE IMPORTS</small></span>
       <% end %>
