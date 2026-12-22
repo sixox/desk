@@ -53,10 +53,9 @@ class MembersController < ApplicationController
         (@selected_archive.accounting_confirmed_at.present? || @selected_archive.accounting_confirmed == true)
 
       @calendar_today = Time.use_zone("Asia/Tehran") { Time.zone.today }
-      # Shamsi months are stored with Gregorian start/end dates. Do not select
-      # the previous month just because the current month's archive is not built.
-      @calendar_month = ShamsiMonth.where("start_at <= ? AND end_at >= ?", @calendar_today.end_of_day, @calendar_today.beginning_of_day)
-                                    .order(start_at: :desc, id: :desc).first
+      # Keep showing the latest configured payroll month until a new one is created.
+      # The live calendar does not depend on today's month or on archive creation.
+      @calendar_month = ShamsiMonth.order(start_at: :desc, id: :desc).first
       @calendar = MemberAttendanceCalendar.new(user: @user, month: @calendar_month, today: @calendar_today)
     end
   end
