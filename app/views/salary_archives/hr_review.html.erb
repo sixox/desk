@@ -10,7 +10,7 @@
       class: "btn btn-outline-primary btn-sm"
     ) %>
 
-    <% if current_user.id == 17 || current_user.id == 1 %>
+    <% if current_user.is_manager && (current_user.hr? || current_user.admin?) %>
 
       <%= button_to(
         "HR Confirm (برای کل ماه)",

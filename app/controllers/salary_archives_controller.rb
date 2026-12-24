@@ -2406,7 +2406,7 @@ def recalculate_mission_payroll_for_archives(
         current_user.is_manager
       ) ||
 
-      current_user.id == 17 ||
+      
       current_user.ceo? ||
       current_user.cob? ||
       current_user.admin?
@@ -2415,7 +2415,7 @@ def recalculate_mission_payroll_for_archives(
   end
 
   def authorize_hr_confirm!
-    head :forbidden unless current_user.id == 17
+    head :forbidden unless current_user.admin? || (current_user.hr? && current_user.is_manager?)
   end
 
   def authorize_accounting_review!
