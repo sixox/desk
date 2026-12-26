@@ -1,104 +1,126 @@
-<div class="carops pb-4">
-  <div class="mb-3">
-    <%= link_to meeting_minutes_path, class: "text-secondary text-decoration-none", data: { turbo: false } do %>
-      <i class="fa-solid fa-arrow-left me-1"></i> Meeting Minutes
-    <% end %>
-  </div>
+<div class="mm-page">
+  <%= link_to meeting_minutes_path, class: "mm-back", data: { turbo: false } do %>
+    <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Meeting minutes
+  <% end %>
 
-  <header class="carops-heading carops-page-header">
-    <div style="min-width:0; max-width:100%;">
-      <div class="carops-kicker">MEETING MINUTES / RECORD #<%= @meeting_minute.id %></div>
-      <h1 class="text-break"><%= @meeting_minute.display_title %></h1>
-      <p class="fs-6"><i class="fa-regular fa-calendar me-1"></i> <%= @meeting_minute.meeting_date&.strftime("%A, %d %B %Y") || "Meeting date not specified" %></p>
+  <header class="mm-panel mm-meeting-header">
+    <div class="mm-heading-icon"><i class="fa-regular fa-clipboard" aria-hidden="true"></i></div>
+    <div class="mm-meeting-title">
+      <div class="mm-meeting-overline"><span>Meeting #<%= @meeting_minute.id %></span><span class="mm-badge mm-badge-neutral"><i class="fa-solid fa-lock" aria-hidden="true"></i> Private</span></div>
+      <h1 dir="auto"><%= @meeting_minute.display_title %></h1>
+      <div class="mm-record-meta">
+        <span><i class="fa-regular fa-calendar" aria-hidden="true"></i> <%= @meeting_minute.meeting_date&.strftime("%A, %d %B %Y") || "No meeting date" %></span>
+        <span><i class="fa-regular fa-user" aria-hidden="true"></i> <%= @meeting_minute.created_by&.name.presence || "Unknown creator" %></span>
+      </div>
     </div>
-    <span class="small fw-semibold text-secondary"><i class="fa-solid fa-lock me-1"></i> Managers only</span>
+    <% if @meeting_minute.owned_by?(current_user) %>
+      <a href="#meeting-sharing" class="btn btn-outline-primary mm-share-jump"><i class="fa-solid fa-user-plus" aria-hidden="true"></i> Manage sharing</a>
+    <% end %>
   </header>
 
-  <div class="row g-3">
-    <div class="col-12 col-xl-8" style="min-width:0;">
-      <section class="carops-panel mb-3">
-        <header class="carops-heading">
-          <div>
-            <div class="carops-kicker">MEETING DOCUMENTS</div>
-            <h2>Attachments</h2>
-          </div>
-          <span class="text-muted"><%= pluralize(@meeting_minute.attachments.size, "file") %></span>
-        </header>
+  <div class="mm-show-grid">
+    <div class="mm-show-main">
+      <section class="mm-panel mm-documents">
+        <div class="mm-section-header">
+          <h2><i class="fa-solid fa-paperclip" aria-hidden="true"></i> Attachments</h2>
+          <span class="mm-muted"><%= pluralize(@meeting_minute.attachments.size, "file") %></span>
+        </div>
         <% if @meeting_minute.attachments.attached? %>
-          <div class="list-group list-group-flush">
+          <div class="mm-file-list">
             <% @meeting_minute.attachments.each do |file| %>
-              <div class="list-group-item px-0 py-3 d-flex align-items-center flex-wrap gap-3" style="min-width:0;">
-                <i class="fa-regular fa-file-lines text-primary fs-4" aria-hidden="true"></i>
-                <div class="flex-grow-1" style="min-width:0; overflow-wrap:anywhere;">
-                  <div class="fw-semibold"><%= file.filename.to_s %></div>
-                  <small class="text-muted"><%= number_to_human_size(file.byte_size) %></small>
-                </div>
-                <%= link_to meeting_minute_attachment_path(@meeting_minute, file.id), class: "btn btn-sm btn-outline-primary", data: { turbo: false } do %>
-                  <i class="fa-solid fa-download me-1"></i> Download
-                <% end %>
-              </div>
+              <%= link_to meeting_minute_attachment_path(@meeting_minute, file.id), class: "mm-file-row", data: { turbo: false } do %>
+                <span class="mm-file-icon"><i class="fa-regular fa-file-lines" aria-hidden="true"></i></span>
+                <span class="mm-file-info"><strong dir="auto"><%= file.filename.to_s %></strong><small><%= number_to_human_size(file.byte_size) %></small></span>
+                <span class="mm-file-download"><i class="fa-solid fa-download" aria-hidden="true"></i><span>Download</span></span>
+              <% end %>
             <% end %>
           </div>
         <% else %>
-          <div class="rounded-3 bg-light p-4 text-center text-muted">
-            <i class="fa-solid fa-paperclip me-1"></i> No attachments added.
-          </div>
+          <p class="mm-muted mm-panel-padding mb-0">No attachments added.</p>
         <% end %>
       </section>
 
-      <section class="carops-panel">
-        <header class="carops-heading">
-          <div>
-            <div class="carops-kicker">FOLLOW-UP DISCUSSION</div>
-            <h2>Comments</h2>
+      <section class="mm-panel mm-discussion" id="discussion">
+        <div class="mm-section-header">
+          <h2><i class="fa-regular fa-comments" aria-hidden="true"></i> Discussion</h2>
+          <span class="mm-muted"><%= pluralize(@comments.size, "comment") %></span>
+        </div>
+        <%= form_with model: Comment.new, url: meeting_minute_comments_path(@meeting_minute), local: true,
+              data: { turbo: false }, html: { multipart: true }, class: "mm-compose" do |form| %>
+          <%= form.label :body, "Write a comment", class: "visually-hidden" %>
+          <%= form.text_area :body, rows: 3, class: "form-control mm-comment-input", placeholder: "Write a comment or follow-up…", dir: "auto" %>
+          <div class="mm-compose-footer">
+            <div class="mm-compose-files">
+              <%= form.label :files, "Attach files (optional)", class: "form-label" %>
+              <%= form.file_field :files, multiple: true, class: "form-control form-control-sm" %>
+            </div>
+            <%= form.button type: :submit, class: "btn btn-primary mm-primary" do %><i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Post comment<% end %>
           </div>
-          <%= link_to new_meeting_minute_comment_path(@meeting_minute), data: { controller: "bs-modal-form", meeting_minute_id: @meeting_minute.id }, class: "btn btn-primary btn-sm py-2" do %>
-            <i class="fa-solid fa-plus me-1"></i> Add comment
-          <% end %>
-        </header>
-        <ul class="list-group mt-2" id="comment_items" style="overflow-wrap:anywhere;">
+        <% end %>
+        <div id="comment_items" class="mm-thread">
           <% @comments.each do |comment| %>
-            <%= render "comments/comment", comment: comment %>
+            <%= render "comment", comment: comment %>
           <% end %>
           <% if @comments.empty? %>
-            <li id="meeting_minutes_empty_comments" class="list-group-item text-muted text-center py-4 border-0">
-              <i class="fa-regular fa-comments me-1"></i> No comments yet. Start the discussion.
-            </li>
+            <p id="meeting_minutes_empty_comments" class="mm-muted mm-thread-empty">No comments yet. Start the discussion above.</p>
           <% end %>
-        </ul>
+        </div>
       </section>
     </div>
 
-    <aside class="col-12 col-xl-4" style="min-width:0;">
-      <section class="carops-panel mb-3">
-        <header class="carops-heading">
-          <div>
-            <div class="carops-kicker">ATTENDANCE</div>
-            <h2>Participants</h2>
+    <aside class="mm-show-side">
+      <section class="mm-panel mm-sharing" id="meeting-sharing">
+        <div class="mm-section-header">
+          <h2><i class="fa-solid fa-user-group" aria-hidden="true"></i> Shared with</h2>
+          <span class="mm-badge mm-badge-blue"><%= @shares.count { |share| share.read_at.present? } %>/<%= @shares.size %> read</span>
+        </div>
+        <div class="mm-receipt-list">
+          <div class="mm-receipt">
+            <span class="mm-avatar"><%= @meeting_minute.created_by&.name.to_s.split.map { |part| part[0] }.first(2).join.upcase.presence || "?" %></span>
+            <div class="mm-receipt-person"><strong><%= @meeting_minute.created_by&.name.presence || "Unknown creator" %></strong><small>Creator</small></div>
+            <i class="fa-solid fa-key mm-owner-key" aria-hidden="true"></i>
           </div>
-          <i class="fa-solid fa-users text-secondary fs-5" aria-hidden="true"></i>
-        </header>
-        <% if @meeting_minute.participants.present? %>
-          <div style="white-space:pre-wrap; overflow-wrap:anywhere;" dir="auto"><%= @meeting_minute.participants %></div>
-        <% else %>
-          <p class="text-muted mb-0">No participants recorded.</p>
+          <% @shares.each do |share| %>
+            <div class="mm-receipt">
+              <span class="mm-avatar"><%= share.user.name.to_s.split.map { |part| part[0] }.first(2).join.upcase.presence || "?" %></span>
+              <div class="mm-receipt-person">
+                <strong><%= share.user.name.presence || "User ##{share.user_id}" %><%= " (you)" if share.user_id == current_user.id %></strong>
+                <% if share.read_at %>
+                  <small title="First opened, Tehran time"><%= share.read_at.in_time_zone("Asia/Tehran").strftime("%d %b %Y, %H:%M") %></small>
+                <% else %><small>Not opened yet</small><% end %>
+              </div>
+              <% if share.read_at %>
+                <span class="mm-badge mm-badge-green"><i class="fa-solid fa-check-double" aria-hidden="true"></i> Read</span>
+              <% else %><span class="mm-badge mm-badge-neutral">Unread</span><% end %>
+            </div>
+          <% end %>
+          <% if @shares.empty? %><p class="mm-muted mm-private-note"><i class="fa-solid fa-lock" aria-hidden="true"></i> No managers selected. Only the creator can access this meeting.</p><% end %>
+        </div>
+        <% if @meeting_minute.owned_by?(current_user) %>
+          <details class="mm-share-editor">
+            <summary><i class="fa-solid fa-user-plus" aria-hidden="true"></i> Change selected managers</summary>
+            <%= form_with url: update_sharing_meeting_minute_path(@meeting_minute), method: :patch, local: true, data: { turbo: false }, class: "mm-share-form" do %>
+              <p class="mm-muted">Selected managers can read the minutes, download files and join the discussion. Removing a manager revokes access.</p>
+              <%= render "manager_picker", managers: @share_managers, selected_ids: @shares.map { |share| share.user_id.to_s } %>
+              <%= submit_tag "Save sharing", class: "btn btn-primary w-100 mt-3" %>
+            <% end %>
+          </details>
         <% end %>
+        <% if @shares.any? %><p class="mm-read-footnote">Read times show the first opening · Tehran time</p><% end %>
       </section>
-
-      <section class="carops-panel">
-        <header class="carops-heading">
-          <div>
-            <div class="carops-kicker">RECORD INFORMATION</div>
-            <h2>Details</h2>
-          </div>
-        </header>
-        <dl class="mb-0">
-          <dt class="small text-muted fw-normal">Meeting date</dt>
-          <dd class="fw-semibold mb-3"><%= @meeting_minute.meeting_date&.strftime("%d %b %Y") || "Not specified" %></dd>
-          <dt class="small text-muted fw-normal">Created by</dt>
-          <dd class="fw-semibold text-break mb-3"><%= @meeting_minute.created_by&.name.presence || "—" %></dd>
-          <dt class="small text-muted fw-normal">Created at</dt>
-          <dd class="mb-0"><%= l(@meeting_minute.created_at, format: :short) %></dd>
+      <section class="mm-panel">
+        <div class="mm-section-header"><h2><i class="fa-solid fa-users" aria-hidden="true"></i> Participants</h2></div>
+        <div class="mm-panel-padding">
+          <% if @meeting_minute.participants.present? %>
+            <div class="mm-attendees" dir="auto"><%= @meeting_minute.participants %></div>
+          <% else %><p class="mm-muted mb-0">No participants recorded.</p><% end %>
+        </div>
+      </section>
+      <section class="mm-panel">
+        <div class="mm-section-header"><h2>Record details</h2></div>
+        <dl class="mm-details mm-panel-padding mb-0">
+          <dt>Record ID</dt><dd>#<%= @meeting_minute.id %></dd>
+          <dt>Created</dt><dd><%= @meeting_minute.created_at.in_time_zone("Asia/Tehran").strftime("%d %b %Y, %H:%M") %></dd>
         </dl>
       </section>
     </aside>

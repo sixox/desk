@@ -1,0 +1,19 @@
+<%= hidden_field_tag "meeting_minute[shared_manager_ids][]", "" %>
+<% if managers.any? %>
+  <div class="mm-manager-grid">
+    <% managers.each do |manager| %>
+      <% input_id = "mm_manager_#{manager.id}" %>
+      <label class="mm-manager-option" for="<%= input_id %>">
+        <%= check_box_tag "meeting_minute[shared_manager_ids][]", manager.id,
+              selected_ids.include?(manager.id.to_s), id: input_id, class: "form-check-input" %>
+        <span class="mm-avatar mm-avatar-sm" aria-hidden="true"><%= manager.name.to_s.split.map { |part| part[0] }.first(2).join.upcase.presence || "?" %></span>
+        <span class="mm-manager-name">
+          <strong><%= manager.name.presence || "User ##{manager.id}" %></strong>
+          <small><%= manager.role.to_s.humanize %></small>
+        </span>
+      </label>
+    <% end %>
+  </div>
+<% else %>
+  <p class="mm-muted mb-0">No other managers are available.</p>
+<% end %>

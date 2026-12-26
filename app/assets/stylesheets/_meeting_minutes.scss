@@ -1,0 +1,173 @@
+// Meeting minutes only; avoid changing the global dashboard and form styles.
+.mm-page {
+  --mm-text: #17243b;
+  --mm-muted: #64748b;
+  --mm-line: #e2e8f0;
+  --mm-blue: #285bbb;
+  --mm-wash: #f2f6fc;
+  color: var(--mm-text);
+  padding-bottom: 32px;
+  min-width: 0;
+  max-width: 1480px;
+  margin: 0 auto;
+
+  *, *::before, *::after { box-sizing: border-box; }
+  h1, h2, p { margin: 0; }
+  h1 { font-size: clamp(24px, 2.8vw, 33px); font-weight: 720; letter-spacing: -.035em; line-height: 1.2; color: var(--mm-text); overflow-wrap: anywhere; }
+  h2 { color: var(--mm-text); font-size: 16px; font-weight: 700; }
+  .mm-muted { color: var(--mm-muted); font-size: 13px; }
+  .mm-page-header { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin: 2px 0 22px; }
+  .mm-page-header p { color: var(--mm-muted); margin-top: 6px; font-size: 14px; }
+  .mm-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; border-radius: 9px; font-weight: 650; min-height: 42px; }
+  .mm-panel { background: white; border: 1px solid var(--mm-line); border-radius: 14px; min-width: 0; box-shadow: 0 3px 12px rgba(30, 45, 70, .035); }
+  .mm-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 15px; }
+  .mm-tab { display: inline-flex; align-items: center; gap: 8px; border: 1px solid transparent; border-radius: 8px; color: #526179; padding: 8px 12px; font-size: 13px; font-weight: 650; text-decoration: none; }
+  .mm-tab:hover { background: #eaf0f9; color: var(--mm-blue); }
+  .mm-tab.is-active { color: var(--mm-blue); background: white; border-color: #cbd9ed; box-shadow: 0 1px 5px #1f3a5b0a; }
+  .mm-tab-count { background: #e8edf4; color: #566578; padding: 2px 7px; border-radius: 6px; font-size: 11px; font-variant-numeric: tabular-nums; }
+  .is-active .mm-tab-count { background: #dce8fd; color: var(--mm-blue); }
+  .mm-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 16px; margin: 0; }
+  .mm-search { position: relative; flex: 1 1 230px; min-width: 0; }
+  .mm-search > i { position: absolute; top: 50%; left: 13px; transform: translateY(-50%); color: #77869b; pointer-events: none; }
+  .mm-search .form-control { padding-left: 37px; min-height: 40px; }
+  .mm-filter-select { flex: 0 1 auto; min-width: 125px; }
+  .mm-page-size { min-width: 95px; }
+  .mm-filters .form-select, .mm-filters .form-control { border-color: #dce3ed; border-radius: 8px; min-height: 40px; font-size: 14px; }
+  .mm-list-caption { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 18px; background: #f7f9fc; border-block: 1px solid var(--mm-line); color: var(--mm-muted); font-size: 12px; font-weight: 650; }
+  .mm-private-caption { font-weight: 500; display: flex; align-items: center; gap: 6px; }
+  .mm-record { display: grid; grid-template-columns: 55px minmax(0, 1fr) minmax(100px, 142px) 12px; align-items: center; gap: 15px; padding: 14px 18px; color: inherit; text-decoration: none; border-bottom: 1px solid #e8edf3; transition: background .15s ease; }
+  .mm-record:last-child { border-bottom: 0; }
+  .mm-record:hover, .mm-record:focus-visible { background: #f7faff; color: inherit; }
+  .mm-record-unread { background: #f1f6ff; box-shadow: inset 3px 0 #4479d7; }
+  .mm-record-date { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 65px; gap: 2px; border: 1px solid #e2e8f1; background: white; border-radius: 9px; text-align: center; color: #65748c; }
+  .mm-record-date span { font-size: 10px; font-weight: 700; letter-spacing: .05em; }
+  .mm-record-date strong { color: #203d73; font-size: 23px; line-height: 1; font-variant-numeric: tabular-nums; }
+  .mm-record-date small { font-size: 10px; }
+  .mm-record-main { min-width: 0; }
+  .mm-record-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 5px; }
+  .mm-record-title h2 { overflow-wrap: anywhere; font-size: 16px; line-height: 1.35; }
+  .mm-record-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 14px; font-size: 12px; color: var(--mm-muted); }
+  .mm-record-meta span { display: inline-flex; align-items: center; gap: 5px; min-width: 0; overflow-wrap: anywhere; }
+  .mm-record-meta i { color: #8697ad; }
+  .mm-record-participants { margin-top: 5px; color: #738196; font-size: 12px; overflow-wrap: anywhere; }
+  .mm-record-people { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 5px; color: var(--mm-muted); min-width: 0; }
+  .mm-avatar-stack { display: flex; padding-left: 6px; }
+  .mm-avatar-stack .mm-avatar { margin-left: -6px; border: 2px solid #fff; }
+  .mm-avatar { width: 36px; height: 36px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; background: #e6eefb; color: #315a99; font-size: 12px; font-weight: 750; line-height: 1; }
+  .mm-avatar-sm { height: 29px; width: 29px; font-size: 10px; }
+  .mm-avatar-more { background: #e9edf3; color: #526379; }
+  .mm-read-summary { font-size: 11px; white-space: nowrap; }
+  .mm-record-arrow { font-size: 11px; color: #9aa8ba; }
+  .mm-badge { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 650; white-space: nowrap; }
+  .mm-badge-neutral { color: #64748b; background: #edf1f6; }
+  .mm-badge-blue { color: #285db4; background: #e2edff; }
+  .mm-badge-green { color: #13744c; background: #e2f5e9; }
+  .mm-dot { width: 6px; height: 6px; border-radius: 50%; background: #3669c9; }
+  .mm-pagination { padding: 14px 18px; border-top: 1px solid var(--mm-line); }
+  .mm-pagination .pagination { justify-content: flex-end; margin-bottom: 0; flex-wrap: wrap; }
+  .mm-empty { text-align: center; padding: 52px 18px; }
+  .mm-empty-icon { width: 54px; height: 54px; display: grid; place-items: center; margin: 0 auto 13px; border-radius: 15px; color: #6b8ebd; background: #edf3fa; font-size: 24px; }
+  .mm-empty p { color: var(--mm-muted); font-size: 14px; margin: 8px auto 16px; max-width: 360px; }
+  .mm-back { display: inline-flex; align-items: center; gap: 8px; color: #65758c; font-weight: 600; font-size: 13px; text-decoration: none; margin: 0 0 14px; }
+  .mm-back:hover { color: var(--mm-blue); }
+  .mm-meeting-header { display: flex; align-items: center; gap: 15px; padding: 20px; margin-bottom: 16px; }
+  .mm-heading-icon { flex: 0 0 52px; width: 52px; height: 52px; display: grid; place-items: center; background: #e7effe; border-radius: 13px; color: #315faf; font-size: 23px; }
+  .mm-meeting-title { min-width: 0; flex: 1; }
+  .mm-meeting-title h1 { margin: 5px 0 9px; font-size: clamp(22px, 2.6vw, 30px); }
+  .mm-meeting-overline { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; font-size: 12px; color: var(--mm-muted); }
+  .mm-share-jump { white-space: nowrap; font-size: 13px; border-radius: 8px; display: inline-flex; gap: 7px; align-items: center; }
+  .mm-show-grid { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(285px, 1fr); align-items: start; gap: 16px; }
+  .mm-show-main, .mm-show-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .mm-section-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 7px; padding: 16px; border-bottom: 1px solid var(--mm-line); }
+  .mm-section-header h2 { display: flex; align-items: center; gap: 8px; }
+  .mm-section-header h2 i { color: #6a81a6; font-size: 14px; }
+  .mm-panel-padding { padding: 16px; }
+  .mm-file-list { padding: 8px 12px; }
+  .mm-file-row { display: flex; align-items: center; gap: 10px; padding: 11px 5px; color: inherit; text-decoration: none; min-width: 0; border-bottom: 1px solid #edf0f5; }
+  .mm-file-row:last-child { border: 0; }
+  .mm-file-row:hover { color: var(--mm-blue); background: #f7faff; }
+  .mm-file-icon { flex: 0 0 37px; width: 37px; height: 40px; display: grid; place-items: center; background: #ecf2fb; color: #4871b5; border-radius: 8px; font-size: 18px; }
+  .mm-file-info { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 3px; }
+  .mm-file-info strong { overflow-wrap: anywhere; font-size: 13px; font-weight: 650; }
+  .mm-file-info small { color: var(--mm-muted); font-size: 11px; }
+  .mm-file-download { display: inline-flex; align-items: center; gap: 6px; color: var(--mm-blue); font-weight: 650; font-size: 12px; }
+  .mm-compose { padding: 16px; border-bottom: 1px solid var(--mm-line); margin: 0; }
+  .mm-comment-input { min-width: 0; resize: vertical; font-size: 16px; border-color: #dce3ed; border-radius: 9px; min-height: 90px; }
+  .mm-compose-footer { display: flex; align-items: flex-end; gap: 12px; justify-content: space-between; margin-top: 10px; }
+  .mm-compose-files { min-width: 0; flex: 1; }
+  .mm-compose-files label { color: var(--mm-muted); font-size: 12px; font-weight: 600; margin-bottom: 4px; }
+  .mm-compose-files input { max-width: 100%; font-size: 13px; }
+  .mm-thread { padding: 0 16px; }
+  .mm-thread-empty { text-align: center; padding: 24px 6px; }
+  .mm-comment { display: flex; gap: 10px; padding: 16px 0; border-bottom: 1px solid #e8edf3; }
+  .mm-comment:last-child { border: 0; }
+  .mm-comment-main { flex: 1; min-width: 0; }
+  .mm-comment-main header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+  .mm-comment-main header strong { color: var(--mm-text); font-size: 13px; overflow-wrap: anywhere; }
+  .mm-comment-main time { color: var(--mm-muted); font-size: 11px; white-space: nowrap; }
+  .mm-comment-body { margin-top: 7px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.75; color: #34445a; }
+  .mm-comment-files { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; min-width: 0; }
+  .mm-file-chip { display: inline-flex; gap: 7px; align-items: center; padding: 6px 9px; border: 1px solid #dfe7f3; border-radius: 7px; background: #f4f7fc; text-decoration: none; color: var(--mm-blue); font-size: 12px; max-width: 100%; min-width: 0; }
+  .mm-file-chip span { overflow-wrap: anywhere; min-width: 0; }
+  .mm-sharing { scroll-margin-top: 88px; }
+  .mm-receipt-list { padding: 5px 14px; }
+  .mm-receipt { display: flex; gap: 9px; align-items: center; padding: 10px 0; border-bottom: 1px solid #edf0f5; }
+  .mm-receipt:last-child { border-bottom: 0; }
+  .mm-receipt-person { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .mm-receipt-person strong { font-size: 13px; font-weight: 650; overflow-wrap: anywhere; }
+  .mm-receipt-person small { font-size: 11px; color: var(--mm-muted); line-height: 1.3; }
+  .mm-owner-key { color: #8a9ab2; font-size: 13px; }
+  .mm-private-note { padding: 12px 0; line-height: 1.55; }
+  .mm-share-editor { border-top: 1px solid var(--mm-line); padding: 12px 14px; }
+  .mm-share-editor summary { color: var(--mm-blue); font-size: 13px; font-weight: 650; cursor: pointer; }
+  .mm-share-form { margin-top: 12px; }
+  .mm-share-form p { line-height: 1.5; margin-bottom: 10px; }
+  .mm-read-footnote { color: var(--mm-muted); font-size: 10px; padding: 0 14px 12px; }
+  .mm-attendees { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65; font-size: 13px; }
+  .mm-details { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 9px 14px; font-size: 12px; }
+  .mm-details dt { font-weight: 500; color: var(--mm-muted); }
+  .mm-details dd { margin: 0; overflow-wrap: anywhere; text-align: right; font-weight: 600; }
+  .mm-new-form { max-width: 950px; padding: clamp(16px, 3vw, 28px); }
+  .mm-manager-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 8px; }
+  .mm-manager-option { min-width: 0; display: flex; align-items: center; gap: 8px; border: 1px solid #dfe6f0; border-radius: 9px; padding: 9px 10px; cursor: pointer; margin: 0; background: white; color: var(--mm-text); }
+  .mm-manager-option:hover { background: #f5f8fe; }
+  .mm-manager-option:has(input:checked) { border-color: #81a4de; background: #eff5ff; }
+  .mm-manager-option .form-check-input { margin: 0; width: 16px; height: 16px; flex-shrink: 0; position: static; cursor: pointer; }
+  .mm-manager-name { min-width: 0; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+  .mm-manager-name strong { font-size: 12px; font-weight: 650; line-height: 1.3; }
+  .mm-manager-name small { color: var(--mm-muted); font-size: 11px; }
+  .mm-sharing .mm-manager-grid { grid-template-columns: 1fr; }
+
+  @media (max-width: 1100px) {
+    .mm-show-grid { grid-template-columns: minmax(0, 1fr); }
+    .mm-show-side { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); align-items: start; }
+  }
+  @media (max-width: 575px) {
+    .mm-page-header { align-items: flex-start; flex-direction: column; gap: 12px; }
+    .mm-page-header .mm-primary { width: 100%; }
+    .mm-tabs { gap: 4px; }
+    .mm-tab { padding: 7px 8px; font-size: 12px; gap: 5px; }
+    .mm-filters { padding: 12px; }
+    .mm-search { flex-basis: 100%; }
+    .mm-filter-select { flex: 1 1 108px; min-width: 0; }
+    .mm-filters .form-control, .mm-filters .form-select { font-size: 16px; }
+    .mm-list-caption { padding: 9px 12px; font-size: 11px; }
+    .mm-private-caption { display: none; }
+    .mm-record { grid-template-columns: 43px minmax(0, 1fr) 8px; gap: 8px 10px; padding: 12px; }
+    .mm-record-date { min-height: 55px; grid-row: 1 / 3; }
+    .mm-record-date strong { font-size: 20px; }
+    .mm-record-title h2 { font-size: 15px; }
+    .mm-record-meta { gap: 5px 9px; font-size: 11px; }
+    .mm-record-main { grid-column: 2; grid-row: 1; }
+    .mm-record-people { grid-column: 2; grid-row: 2; flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; }
+    .mm-record-arrow { grid-column: 3; grid-row: 1 / 3; }
+    .mm-meeting-header { padding: 14px; gap: 10px; flex-wrap: wrap; align-items: flex-start; }
+    .mm-heading-icon { flex-basis: 39px; width: 39px; height: 39px; font-size: 18px; }
+    .mm-share-jump { width: 100%; justify-content: center; }
+    .mm-compose-footer { flex-wrap: wrap; }
+    .mm-compose-files { flex-basis: 100%; }
+    .mm-compose-footer .mm-primary { width: 100%; }
+    .mm-file-download span { display: none; }
+    .mm-manager-grid { grid-template-columns: 1fr; }
+  }
+}

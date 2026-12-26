@@ -36,6 +36,16 @@
 
   <hr class="my-4">
   <div class="d-flex gap-3 align-items-start mb-3">
+    <i class="fa-solid fa-user-group text-primary fs-4 mt-1" aria-hidden="true"></i>
+    <div>
+      <h2 class="fs-5 mb-1">Share with managers</h2>
+      <p class="mm-muted mb-0">Choose one or more managers. Only you and the selected managers can open this record. Leave all unchecked to keep it private.</p>
+    </div>
+  </div>
+  <%= render "manager_picker", managers: @share_managers, selected_ids: @selected_manager_ids %>
+
+  <hr class="my-4">
+  <div class="d-flex gap-3 align-items-start mb-3">
     <i class="fa-solid fa-paperclip text-primary fs-4 mt-1" aria-hidden="true"></i>
     <div>
       <h2 class="fs-5 mb-1">Attachments</h2>

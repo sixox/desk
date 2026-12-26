@@ -51,12 +51,17 @@ class CommentsController < ApplicationController
   private
 
   def create_meeting_minute_comment
-    saved = @comment.save
+    if @comment.body.blank? && !@comment.files.attached?
+      @comment.errors.add(:body, "Write a comment or attach a file.")
+      saved = false
+    else
+      saved = @comment.save
+    end
     respond_to do |format|
       if saved
         format.turbo_stream do
           render turbo_stream: [
-            turbo_stream.prepend('comment_items', partial: 'comments/comment', locals: { comment: @comment }),
+            turbo_stream.prepend('comment_items', partial: 'meeting_minutes/comment', locals: { comment: @comment }),
             turbo_stream.remove('meeting_minutes_empty_comments'),
             turbo_stream.update('remote_modal', ''),
             turbo_stream.update('notices', partial: 'shared/notices', locals: { notice: 'Comment was successfully created.' })
@@ -81,7 +86,8 @@ class CommentsController < ApplicationController
       return head :forbidden unless current_user.is_manager == true
 
       response.headers['Cache-Control'] = 'private, no-store'
-      @commentable = MeetingMinute.find(params[:meeting_minute_id])
+      @commentable = MeetingMinute.visible_to(current_user).find_by(id: params[:meeting_minute_id])
+      return head :not_found unless @commentable
       @check = false
     elsif params[:payment_order_id]
       @commentable = PaymentOrder.find(params[:payment_order_id])

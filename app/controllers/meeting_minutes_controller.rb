@@ -2,14 +2,26 @@ class MeetingMinutesController < ApplicationController
   before_action :authenticate_user!
   before_action :require_manager!
   before_action :prevent_caching
-  before_action :set_meeting_minute, only: %i[show download_attachment download_comment_attachment]
+  before_action :set_meeting_minute, only: %i[show update_sharing download_attachment download_comment_attachment]
+  before_action :require_creator!, only: :update_sharing
 
   def index
     @query = params[:q].to_s.strip
     @sort = %w[newest oldest created].include?(params[:sort]) ? params[:sort] : "newest"
     @per_page = %w[10 20 50].include?(params[:per_page]) ? params[:per_page].to_i : 20
 
-    scope = MeetingMinute.all
+    visible = MeetingMinute.visible_to(current_user)
+    @filter = %w[all mine shared unread].include?(params[:filter]) ? params[:filter] : "all"
+    @total_count = visible.count
+    @mine_count = visible.where(created_by_id: current_user.id).count
+    @shared_count = visible.shared_with(current_user).count
+    @unread_count = visible.unread_for(current_user).count
+    scope = case @filter
+            when "mine" then visible.where(created_by_id: current_user.id)
+            when "shared" then visible.shared_with(current_user)
+            when "unread" then visible.unread_for(current_user)
+            else visible
+            end
     if @query.present?
       term = "%#{MeetingMinute.sanitize_sql_like(@query.downcase)}%"
       scope = scope.where(
@@ -18,7 +30,6 @@ class MeetingMinutesController < ApplicationController
       )
     end
 
-    @total_count = MeetingMinute.count
     @filtered_count = scope.count
     scope = case @sort
             when "oldest"
@@ -29,28 +40,48 @@ class MeetingMinutesController < ApplicationController
               scope.order(Arel.sql("CASE WHEN meeting_minutes.meeting_date IS NULL THEN 1 ELSE 0 END ASC"), meeting_date: :desc, id: :desc)
             end
 
-    @meeting_minutes = scope.includes(:created_by).with_attached_attachments
+    @meeting_minutes = scope.includes(:created_by, shares: :user).with_attached_attachments
                             .page(params[:page]).per(@per_page)
+    @comment_counts = Comment.where(commentable_type: "MeetingMinute",
+      commentable_id: @meeting_minutes.map(&:id)).group(:commentable_id).count
   end
 
   def show
+    @meeting_minute.mark_read_by!(current_user)
+    @shares = @meeting_minute.shares.includes(:user).order(:created_at, :id)
+    @share_managers = share_managers if @meeting_minute.owned_by?(current_user)
     @comments = @meeting_minute.comments.includes(:user).with_attached_files
                                .order(created_at: :desc, id: :desc)
   end
 
   def new
     @meeting_minute = MeetingMinute.new
+    @share_managers = share_managers
+    @selected_manager_ids = []
   end
 
   def create
-    @meeting_minute = MeetingMinute.new(meeting_minute_params)
+    permitted = meeting_minute_params
+    @selected_manager_ids = Array(permitted.delete(:shared_manager_ids)).map(&:to_s)
+    @meeting_minute = MeetingMinute.new(permitted)
     @meeting_minute.created_by = current_user
+    @meeting_minute.save_with_recipients!(@selected_manager_ids)
+    redirect_to meeting_minute_path(@meeting_minute), notice: "Meeting minutes saved.", status: :see_other
+  rescue ActiveRecord::RecordInvalid => error
+    @meeting_minute.errors.add(:base, error.record.errors.full_messages.to_sentence) unless error.record == @meeting_minute
+    @share_managers = share_managers
+    render :new, status: :unprocessable_entity
+  end
 
-    if @meeting_minute.save
-      redirect_to meeting_minute_path(@meeting_minute), notice: "Meeting minutes saved.", status: :see_other
-    else
-      render :new, status: :unprocessable_entity
-    end
+  def update_sharing
+    permitted = params.require(:meeting_minute).permit(shared_manager_ids: [])
+    return head :bad_request unless permitted.key?(:shared_manager_ids)
+
+    @meeting_minute.save_with_recipients!(permitted[:shared_manager_ids])
+    redirect_to meeting_minute_path(@meeting_minute, anchor: "meeting-sharing"), notice: "Sharing updated.", status: :see_other
+  rescue ActiveRecord::RecordInvalid => error
+    redirect_to meeting_minute_path(@meeting_minute, anchor: "meeting-sharing"),
+                alert: error.record.errors.full_messages.to_sentence, status: :see_other
   end
 
   # Do not expose public signed blob links for manager-only records.
@@ -76,12 +107,21 @@ class MeetingMinutesController < ApplicationController
   end
 
   def set_meeting_minute
-    @meeting_minute = MeetingMinute.find(params[:meeting_minute_id] || params[:id])
+    @meeting_minute = MeetingMinute.visible_to(current_user).find_by(id: params[:meeting_minute_id] || params[:id])
+    head :not_found unless @meeting_minute
+  end
+
+  def require_creator!
+    head :forbidden unless @meeting_minute.owned_by?(current_user)
+  end
+
+  def share_managers
+    User.where(is_manager: true).where.not(id: current_user.id).by_name
   end
 
   def meeting_minute_params
     params.fetch(:meeting_minute, ActionController::Parameters.new)
-          .permit(:meeting_date, :title, :participants, attachments: [])
+          .permit(:meeting_date, :title, :participants, attachments: [], shared_manager_ids: [])
   end
 
   # Stream storage chunks through this authenticated endpoint rather than

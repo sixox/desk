@@ -1,98 +1,107 @@
-<div class="carops pb-4">
-  <header class="carops-heading carops-page-header">
+<div class="mm-page">
+  <header class="mm-page-header">
     <div>
-      <div class="carops-kicker">WORKSPACE / MANAGEMENT RECORDS</div>
-      <h1>Meeting Minutes</h1>
-      <p class="fs-6">Meeting records, participants, attachments and follow-up discussions.</p>
+      <h1>Meeting minutes</h1>
+      <p>Meeting records and private follow-up discussions.</p>
     </div>
-    <%= link_to new_meeting_minute_path, class: "btn btn-primary px-3 py-2", data: { turbo: false } do %>
-      <i class="fa-solid fa-plus me-2"></i> New meeting minutes
+    <%= link_to new_meeting_minute_path, class: "btn btn-primary mm-primary", data: { turbo: false } do %>
+      <i class="fa-solid fa-plus" aria-hidden="true"></i> New meeting
     <% end %>
   </header>
 
-  <div class="row g-3 mb-3">
-    <div class="col-12 col-sm-6">
-      <div class="carops-kpi h-100">
-        <i class="fa-solid fa-clipboard-list carops-blue" aria-hidden="true"></i>
-        <strong><%= @total_count %></strong>
-        <span class="fs-6">Total meeting records</span>
-      </div>
-    </div>
-    <div class="col-12 col-sm-6">
-      <div class="carops-kpi h-100">
-        <i class="fa-solid fa-lock carops-green" aria-hidden="true"></i>
-        <strong class="fs-5">Managers only</strong>
-        <span class="fs-6">All departments</span>
-      </div>
-    </div>
-  </div>
+  <nav class="mm-tabs" aria-label="Meeting minutes filters">
+    <% [["all", "All meetings", @total_count], ["mine", "Created by me", @mine_count], ["shared", "Shared with me", @shared_count], ["unread", "Unread", @unread_count]].each do |value, label, count| %>
+      <%= link_to meeting_minutes_path(filter: value, q: @query, sort: @sort, per_page: @per_page),
+            class: "mm-tab #{'is-active' if @filter == value}", aria: { current: (@filter == value ? "page" : nil) }, data: { turbo: false } do %>
+        <span><%= label %></span><span class="mm-tab-count"><%= count %></span>
+      <% end %>
+    <% end %>
+  </nav>
 
-  <section class="carops-panel">
-    <header class="carops-heading">
-      <div>
-        <div class="carops-kicker">MEETING DIRECTORY</div>
-        <h2>All meeting minutes</h2>
+  <section class="mm-panel mm-directory">
+    <%= form_with url: meeting_minutes_path, method: :get, local: true, data: { turbo: false }, class: "mm-filters" do |form| %>
+      <%= form.hidden_field :filter, value: @filter %>
+      <div class="mm-search">
+        <%= form.label :q, "Search", class: "visually-hidden" %>
+        <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+        <%= form.search_field :q, value: @query, placeholder: "Search title or participant", class: "form-control" %>
       </div>
-      <span class="text-muted"><%= pluralize(@filtered_count, "record") %></span>
-    </header>
-
-    <%= form_with url: meeting_minutes_path, method: :get, local: true, data: { turbo: false }, class: "row g-2 align-items-end mb-4" do |form| %>
-      <div class="col-12 col-lg-5">
-        <%= form.label :q, "Search", class: "form-label fw-semibold" %>
-        <%= form.search_field :q, value: @query, placeholder: "Meeting title or participant name", class: "form-control", style: "font-size:16px;" %>
+      <div class="mm-filter-select">
+        <%= form.label :sort, "Sort by", class: "visually-hidden" %>
+        <%= form.select :sort, options_for_select([["Latest meeting", "newest"], ["Oldest meeting", "oldest"], ["Recently added", "created"]], @sort), {}, class: "form-select" %>
       </div>
-      <div class="col-7 col-lg-3">
-        <%= form.label :sort, "Sort by", class: "form-label fw-semibold" %>
-        <%= form.select :sort, options_for_select([["Latest meeting", "newest"], ["Oldest meeting", "oldest"], ["Recently added", "created"]], @sort), {}, class: "form-select", style: "font-size:16px;" %>
+      <div class="mm-filter-select mm-page-size">
+        <%= form.label :per_page, "Per page", class: "visually-hidden" %>
+        <%= form.select :per_page, options_for_select([10, 20, 50].map { |n| ["#{n} / page", n] }, @per_page), {}, class: "form-select" %>
       </div>
-      <div class="col-5 col-lg-2">
-        <%= form.label :per_page, "Per page", class: "form-label fw-semibold" %>
-        <%= form.select :per_page, options_for_select([10, 20, 50], @per_page), {}, class: "form-select", style: "font-size:16px;" %>
-      </div>
-      <div class="col-12 col-lg-2 d-flex flex-wrap gap-2">
-        <%= form.submit "Search", class: "btn btn-primary flex-grow-1" %>
-        <%= link_to "Reset", meeting_minutes_path, class: "btn btn-light border", data: { turbo: false } %>
-      </div>
+      <%= form.submit "Search", class: "btn btn-outline-primary" %>
+      <% if @query.present? || @sort != "newest" || @per_page != 20 %>
+        <%= link_to "Reset", meeting_minutes_path(filter: @filter), class: "btn btn-light", data: { turbo: false } %>
+      <% end %>
     <% end %>
 
+    <div class="mm-list-caption"><span><%= pluralize(@filtered_count, "meeting") %></span><span class="mm-private-caption"><i class="fa-solid fa-lock" aria-hidden="true"></i> Only meetings you can access</span></div>
+
     <% if @meeting_minutes.any? %>
-      <div class="row g-3">
+      <div class="mm-record-list">
         <% @meeting_minutes.each do |minute| %>
-          <div class="col-12 col-xl-6">
-            <article class="card h-100 border rounded-3 shadow-sm" style="min-width:0;">
-              <div class="card-body p-3 p-md-4">
-                <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
-                  <span class="text-primary small fw-semibold"><i class="fa-regular fa-calendar me-1"></i> <%= minute.meeting_date&.strftime("%d %b %Y") || "Date not specified" %></span>
-                  <span class="text-muted small">#<%= minute.id %></span>
-                </div>
-                <h3 class="fs-5 mb-2 text-break">
-                  <%= link_to minute.display_title, meeting_minute_path(minute), class: "text-dark text-decoration-none", data: { turbo: false } %>
-                </h3>
-                <div class="text-muted mb-3 text-break">
-                  <i class="fa-solid fa-users me-1" aria-hidden="true"></i>
-                  <%= minute.participants.present? ? truncate(minute.participants.squish, length: 130) : "No participants recorded" %>
-                </div>
-                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 pt-3 border-top">
-                  <span class="text-muted small"><i class="fa-solid fa-paperclip me-1"></i> <%= pluralize(minute.attachments.size, "attachment") %></span>
-                  <%= link_to "View minutes", meeting_minute_path(minute), class: "btn btn-sm btn-outline-primary", data: { turbo: false } %>
-                </div>
+          <% mine = minute.owned_by?(current_user) %>
+          <% my_share = minute.shares.find { |share| share.user_id == current_user.id } %>
+          <% unread = my_share && my_share.read_at.nil? %>
+          <% read_count = minute.shares.count { |share| share.read_at.present? } %>
+          <%= link_to meeting_minute_path(minute), class: "mm-record #{'mm-record-unread' if unread}", data: { turbo: false } do %>
+            <div class="mm-record-date">
+              <% if minute.meeting_date %>
+                <span><%= minute.meeting_date.strftime("%b").upcase %></span>
+                <strong><%= minute.meeting_date.strftime("%d") %></strong>
+                <small><%= minute.meeting_date.year %></small>
+              <% else %>
+                <i class="fa-regular fa-calendar" aria-hidden="true"></i><small>No date</small>
+              <% end %>
+            </div>
+            <div class="mm-record-main">
+              <div class="mm-record-title">
+                <h2 dir="auto"><%= minute.display_title %></h2>
+                <% if unread %><span class="mm-badge mm-badge-blue"><span class="mm-dot"></span> Unread</span><% end %>
               </div>
-            </article>
-          </div>
+              <div class="mm-record-meta">
+                <span><i class="fa-regular fa-user" aria-hidden="true"></i> <%= mine ? "Created by you" : minute.created_by&.name.presence || "Unknown creator" %></span>
+                <span><i class="fa-solid fa-paperclip" aria-hidden="true"></i> <%= pluralize(minute.attachments.size, "file") %></span>
+                <span><i class="fa-regular fa-comment" aria-hidden="true"></i> <%= pluralize(@comment_counts.fetch(minute.id, 0), "comment") %></span>
+              </div>
+              <% if minute.participants.present? %>
+                <p class="mm-record-participants" dir="auto"><%= truncate(minute.participants.squish, length: 155) %></p>
+              <% end %>
+            </div>
+            <div class="mm-record-people">
+              <% if minute.shares.any? %>
+                <div class="mm-avatar-stack" aria-hidden="true">
+                  <% minute.shares.first(3).each do |share| %>
+                    <span class="mm-avatar mm-avatar-sm"><%= share.user.name.to_s.split.map { |part| part[0] }.first(2).join.upcase.presence || "?" %></span>
+                  <% end %>
+                  <% if minute.shares.size > 3 %><span class="mm-avatar mm-avatar-sm mm-avatar-more">+<%= minute.shares.size - 3 %></span><% end %>
+                </div>
+                <span class="mm-read-summary"><i class="fa-solid fa-check-double" aria-hidden="true"></i> <%= read_count %>/<%= minute.shares.size %> read</span>
+              <% else %>
+                <span class="mm-read-summary"><i class="fa-solid fa-lock" aria-hidden="true"></i> Only you</span>
+              <% end %>
+            </div>
+            <i class="fa-solid fa-chevron-right mm-record-arrow" aria-hidden="true"></i>
+          <% end %>
         <% end %>
       </div>
-      <div class="mt-4 d-flex flex-wrap justify-content-center">
-        <%= paginate @meeting_minutes, params: { q: @query, sort: @sort, per_page: @per_page } %>
-      </div>
+      <% if @meeting_minutes.total_pages > 1 %>
+        <div class="mm-pagination"><%= paginate @meeting_minutes, params: { filter: @filter, q: @query, sort: @sort, per_page: @per_page } %></div>
+      <% end %>
     <% else %>
-      <div class="text-center py-5 text-muted">
-        <i class="fa-solid fa-clipboard-list fa-2x mb-3" aria-hidden="true"></i>
-        <h3 class="fs-5 text-dark"><%= @query.present? ? "No matching meeting minutes" : "No meeting minutes yet" %></h3>
-        <p><%= @query.present? ? "Try a different title or participant name." : "Create a meeting record to get started." %></p>
+      <div class="mm-empty">
+        <div class="mm-empty-icon"><i class="fa-regular fa-folder-open" aria-hidden="true"></i></div>
+        <h2><%= @filter == "unread" ? "You're all caught up" : "No meetings found" %></h2>
+        <p><%= @query.present? ? "Try a different search." : "Meeting minutes appear here when you create them or a creator shares them with you." %></p>
         <% if @query.present? %>
-          <%= link_to "Clear search", meeting_minutes_path, class: "btn btn-light border", data: { turbo: false } %>
-        <% else %>
-          <%= link_to "New meeting minutes", new_meeting_minute_path, class: "btn btn-outline-primary", data: { turbo: false } %>
+          <%= link_to "Clear search", meeting_minutes_path(filter: @filter), class: "btn btn-light", data: { turbo: false } %>
+        <% elsif @filter == "all" || @filter == "mine" %>
+          <%= link_to "Create meeting", new_meeting_minute_path, class: "btn btn-outline-primary", data: { turbo: false } %>
         <% end %>
       </div>
     <% end %>

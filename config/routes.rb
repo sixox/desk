@@ -225,6 +225,7 @@ Rails.application.routes.draw do
   end
 
   resources :meeting_minutes, only: %i[index show new create] do
+    patch :update_sharing, on: :member
     resources :comments, only: %i[new create]
   end
 

@@ -1,0 +1,21 @@
+<article class="mm-comment" id="comment_item_<%= comment.id %>">
+  <span class="mm-avatar" aria-hidden="true"><%= comment.user&.name.to_s.split.map { |part| part[0] }.first(2).join.upcase.presence || "?" %></span>
+  <div class="mm-comment-main">
+    <header>
+      <strong><%= comment.user&.name.presence || "Unknown user" %></strong>
+      <time datetime="<%= comment.created_at.iso8601 %>"><%= comment.created_at.in_time_zone("Asia/Tehran").strftime("%d %b %Y, %H:%M") %></time>
+    </header>
+    <% if comment.body.present? %>
+      <div class="mm-comment-body" dir="auto"><%= comment.body %></div>
+    <% end %>
+    <% if comment.files.attached? %>
+      <div class="mm-comment-files">
+        <% comment.files.each do |file| %>
+          <%= link_to meeting_minute_comment_attachment_path(comment.commentable_id, comment.id, file.id), class: "mm-file-chip", data: { turbo: false } do %>
+            <i class="fa-solid fa-paperclip" aria-hidden="true"></i><span><%= file.filename.to_s %></span><i class="fa-solid fa-download" aria-hidden="true"></i>
+          <% end %>
+        <% end %>
+      </div>
+    <% end %>
+  </div>
+</article>
