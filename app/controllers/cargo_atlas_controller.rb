@@ -23,6 +23,6 @@ class CargoAtlasController < ApplicationController
 
   # Same uploader permission as Cars.
   def require_import_access
-    head :forbidden unless current_user.id == 31
+    head :forbidden unless current_user.id == 9
   end
 end

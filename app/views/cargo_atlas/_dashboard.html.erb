@@ -19,7 +19,7 @@
         <% else %>
           <%= link_to projects_path, class: "ca-btn ca-btn--ghost" do %><i class="fa-solid fa-arrow-left"></i> Projects<% end %>
           <% if current_user.is_manager || current_user.id == 5 %><%= link_to "Dashboard", root_path, class: "ca-btn ca-btn--ghost" %><% end %>
-          <% if current_user.id == 31 %>
+          <% if current_user.id == 9 %>
             <details class="ca-upload">
               <summary class="ca-btn ca-btn--light"><i class="fa-solid fa-file-arrow-up"></i> Upload CSV</summary>
               <%= form_with url: import_cargo_atlas_path, method: :post, multipart: true, local: true, data: { turbo: false }, class: "ca-upload-form" do %>
