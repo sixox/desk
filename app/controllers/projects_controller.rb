@@ -38,6 +38,8 @@ class ProjectsController < ApplicationController
       .per(18)
 
     @project_total_count = @projects.total_count
+    @cargo = CargoSnapshot.atlas
+    @cargo_project_stats = @cargo.project_stats
   end
 
 	def new	

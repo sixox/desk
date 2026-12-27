@@ -75,13 +75,15 @@
   </header>
 
 
+  <%= render "cargo_atlas/dashboard", atlas: @cargo, embedded: true %>
+
   <!-- PROJECT CARDS -->
   <div class="row g-3">
 
     <% @projects.each do |project| %>
 
       <div class="col-12 col-md-6 col-xl-4">
-        <%= render "project_card", project: project %>
+        <%= render "project_card", project: project, cargo_stats: @cargo_project_stats[project.number] %>
       </div>
 
     <% end %>

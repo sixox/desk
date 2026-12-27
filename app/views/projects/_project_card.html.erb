@@ -54,6 +54,12 @@
         project_path(project),
         class: "project-directory__number" %>
 
+      <% if (cargo_stats = local_assigns[:cargo_stats]) %>
+        <%= link_to cargo_atlas_path(project: project.number), class: "cargo-project-link" do %>
+          <i class="fa-solid fa-ship"></i> <%= pluralize(cargo_stats[:count], "open lot") %> · <%= number_with_delimiter(cargo_stats[:weight].round(3).to_s("F")) %> MT
+        <% end %>
+      <% end %>
+
       <div class="project-directory__customer">
 
         <i class="fa-solid fa-user"></i>

@@ -110,6 +110,9 @@ Rails.application.routes.draw do
     end
   end
   resources :suppliers
+  get "cargo_atlas", to: "cargo_atlas#index", as: :cargo_atlas
+  post "cargo_atlas/import", to: "cargo_atlas#import", as: :import_cargo_atlas
+
   resources :cars, only: [:index, :show] do
     collection do
       get :export_vins

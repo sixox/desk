@@ -1,0 +1,146 @@
+<% if atlas %>
+  <% fmt = ->(n) { number_with_precision(n, precision: 3, delimiter: ",", strip_insignificant_zeros: true) } %>
+  <% selected_location = params[:location].to_s unless embedded %>
+  <% selected_customer = params[:customer].to_s unless embedded %>
+  <% selected_packing = params[:packing].to_s unless embedded %>
+  <section class="ca-atlas <%= 'ca-atlas--embedded' if embedded %>" data-controller="<%= embedded ? "" : "cargo-atlas" %>">
+    <header class="ca-hero">
+      <div class="ca-hero-copy">
+        <div class="ca-eyebrow"><i class="fa-solid fa-earth-asia"></i> ZIGGURAT · Operations</div>
+        <h2>Cargo Atlas</h2>
+        <p>Open cargo, shipment locations &amp; operational priorities</p>
+        <% if atlas.snapshot %>
+          <div class="ca-meta"><i class="fa-regular fa-clock"></i> Updated <%= time_ago_in_words(atlas.snapshot.created_at) %> ago <span>·</span> <%= atlas.snapshot.filename %></div>
+        <% end %>
+      </div>
+      <div class="ca-hero-actions">
+        <% if embedded %>
+          <%= link_to cargo_atlas_path, class: "ca-btn ca-btn--light" do %>Open Cargo Atlas <i class="fa-solid fa-arrow-up-right-from-square"></i><% end %>
+        <% else %>
+          <%= link_to projects_path, class: "ca-btn ca-btn--ghost" do %><i class="fa-solid fa-arrow-left"></i> Projects<% end %>
+          <% if current_user.is_manager || current_user.id == 5 %><%= link_to "Dashboard", root_path, class: "ca-btn ca-btn--ghost" %><% end %>
+          <% if current_user.id == 31 %>
+            <details class="ca-upload">
+              <summary class="ca-btn ca-btn--light"><i class="fa-solid fa-file-arrow-up"></i> Upload CSV</summary>
+              <%= form_with url: import_cargo_atlas_path, method: :post, multipart: true, local: true, data: { turbo: false }, class: "ca-upload-form" do %>
+                <label for="cargo_file">Excel export (CSV UTF-8)</label>
+                <%= file_field_tag :file, id: "cargo_file", accept: ".csv,text/csv", required: true %>
+                <small>Replaces the current view; previous snapshots remain saved.</small>
+                <button class="ca-btn ca-btn--primary" type="submit">Import snapshot</button>
+              <% end %>
+            </details>
+          <% end %>
+        <% end %>
+      </div>
+    </header>
+
+    <% if atlas.snapshot.nil? %>
+      <div class="ca-empty"><i class="fa-solid fa-ship"></i><h3>No cargo snapshot uploaded</h3><p>Upload an Excel CSV export to populate the map and shipment register.</p>
+        <% if embedded && current_user.id == 31 %><%= link_to "Upload CSV", cargo_atlas_path, class: "ca-btn ca-btn--primary" %><% end %>
+      </div>
+    <% else %>
+      <% if atlas.project %>
+        <div class="ca-scope"><span>Project <strong><%= atlas.project %></strong> · <%= atlas.paid_count %> paid lots excluded</span><%= link_to "Show all projects", cargo_atlas_path, class: "ca-link" %></div>
+      <% end %>
+      <div class="ca-kpis">
+        <% [["Open net weight", fmt.call(atlas.weight), "MT", "weight-hanging", "Known net weight"], ["Open lots", atlas.lots.size, nil, "layer-group", "#{atlas.paid_count} fully paid excluded"], ["Customers", atlas.customers.size, nil, "users", "Open cargo accounts"], ["Packaging groups", atlas.packaging.size, nil, "boxes-stacked", "Active packing types"]].each do |label, value, unit, icon, caption| %>
+          <div class="ca-kpi"><div class="ca-kpi-label"><%= label %><i class="fa-solid fa-<%= icon %>"></i></div><div class="ca-kpi-value"><%= value %> <% if unit %><small><%= unit %></small><% end %></div><span class="ca-muted"><%= caption %></span></div>
+        <% end %>
+      </div>
+
+      <% unless embedded %>
+        <details class="ca-changes">
+          <summary><i class="fa-solid fa-clock-rotate-left"></i><strong>Changes since previous upload</strong><span><%= atlas.previous_snapshot ? pluralize(atlas.changes.size, "update") : "First snapshot" %></span></summary>
+          <% if atlas.previous_snapshot %>
+            <p class="ca-muted">Compared with <%= atlas.previous_snapshot.filename %> · <%= l(atlas.previous_snapshot.created_at, format: :short) %></p>
+            <% if atlas.changes.empty? %><p>No open-cargo changes.</p><% else %>
+              <ul><% atlas.changes.each do |change| %><li><strong><%= change[:project] %></strong><span><%= change[:detail] %></span></li><% end %></ul>
+            <% end %>
+          <% else %><p>Upload another CSV to compare locations, quantities, payment status and operational notes.</p><% end %>
+        </details>
+      <% end %>
+
+      <div class="ca-main-grid">
+        <div class="ca-panel ca-map-panel">
+          <div class="ca-panel-head"><div><h3>Reported cargo locations</h3><p>Current snapshot · select a location to explore its lots</p></div><span class="ca-pill"><i class="fa-solid fa-location-dot"></i> Location report</span></div>
+          <div class="ca-map" style="background-image: url('<%= asset_path('cargo_atlas/region.png') %>')">
+            <% CargoAtlas::MAP_GROUPS.each do |pin| %>
+              <% stats = atlas.stats_for(pin[:keys]); key = pin[:keys].size > 1 ? "bnd_all" : pin[:keys].first %>
+              <% next if stats[:count].zero? %>
+              <%= render layout: "cargo_atlas/filter_control", locals: { embedded: embedded, kind: "location", value: key, css: "ca-pin ca-pin--#{pin[:tone]}", style: "left:#{pin[:x]}%;top:#{pin[:y]}%", label: "#{pin[:label]} — #{fmt.call(stats[:weight])} MT, #{stats[:count]} lots", project: atlas.project } do %>
+                <span class="ca-pin-point"><i class="fa-solid fa-<%= pin[:icon] %>"></i></span>
+                <span class="ca-pin-label"><%= pin[:label] %><strong><%= fmt.call(stats[:weight]) %> <small>MT</small></strong><small><%= pluralize(stats[:count], "lot") %><%= " · ETA only" if key == "sohar" %></small></span>
+              <% end %>
+            <% end %>
+            <span class="ca-map-credit">Natural Earth · Reported locations, not GPS</span>
+          </div>
+          <div class="ca-map-legend">
+            <% CargoAtlas::MAP_GROUPS.each do |pin| %>
+              <% stats = atlas.stats_for(pin[:keys]); key = pin[:keys].size > 1 ? "bnd_all" : pin[:keys].first %>
+              <% next if stats[:count].zero? %>
+              <%= render layout: "cargo_atlas/filter_control", locals: { embedded: embedded, kind: "location", value: key, css: "ca-map-key", project: atlas.project } do %>
+                <i class="fa-solid fa-<%= pin[:icon] %>"></i><span><%= pin[:label] %><%= " (ETA)" if key == "sohar" %></span><strong><%= fmt.call(stats[:weight]) %> MT</strong> <small>· <%= stats[:count] %></small>
+              <% end %>
+            <% end %>
+          </div>
+        </div>
+        <div class="ca-panel ca-customer-panel">
+          <div class="ca-panel-head"><div><h3>Open cargo by customer</h3><p>Ranked by net weight (MT)</p></div><span class="ca-pill"><%= atlas.customers.size %> customers</span></div>
+          <% max = atlas.customers.first&.fetch(:weight, 0).to_f %>
+          <div class="ca-bars">
+            <% atlas.customers.first(6).each do |group| %>
+              <%= render "cargo_atlas/customer_bar", group: group, max: max, fmt: fmt, embedded: embedded, project: atlas.project %>
+            <% end %>
+            <% if atlas.customers.size > 6 %>
+              <details class="ca-more-customers"><summary>Show all customers (<%= atlas.customers.size %>)</summary>
+                <% atlas.customers.drop(6).each do |group| %><%= render "cargo_atlas/customer_bar", group: group, max: max, fmt: fmt, embedded: embedded, project: atlas.project %><% end %>
+              </details>
+            <% end %>
+            <% if atlas.customers.empty? %><p class="ca-muted">No open lots.</p><% end %>
+          </div>
+          <% unconfirmed = atlas.locations.select { |g| %w[bnd_sailed mersin_sailed china_sailed sailed in_transit].include?(g[:key]) } %>
+          <% if unconfirmed.any? %>
+            <div class="ca-departures">
+              <h4>Departures · current position unconfirmed</h4>
+              <% unconfirmed.each do |group| %>
+                <%= render layout: "cargo_atlas/filter_control", locals: { embedded: embedded, kind: "location", value: group[:key], css: "ca-departure", project: atlas.project } do %>
+                  <span><i class="fa-solid fa-ship"></i> <%= CargoAtlas::LOCATIONS.fetch(group[:key])[:short] %></span>
+                  <strong><%= fmt.call(group[:weight]) %> MT <small>· <%= group[:count] %></small></strong>
+                <% end %>
+              <% end %>
+            </div>
+          <% end %>
+        </div>
+      </div>
+
+      <div class="ca-section-head"><div><h3>Operational status</h3><p>Location groups derived from CSV situation and shipment notes</p></div></div>
+      <div class="ca-status-grid">
+        <% atlas.locations.each do |group| %>
+          <% meta = CargoAtlas::LOCATIONS.fetch(group[:key]) %>
+          <%= render layout: "cargo_atlas/filter_control", locals: { embedded: embedded, kind: "location", value: group[:key], css: "ca-status", style: "--ca-tone:#{meta[:color]}", project: atlas.project } do %>
+            <div class="ca-status-top"><i class="fa-solid fa-<%= meta[:icon] %>"></i><span><%= pluralize(group[:count], "lot") %></span></div>
+            <strong><%= fmt.call(group[:weight]) %> <small>MT</small></strong><b><%= meta[:label] %></b><small><%= meta[:detail] %></small>
+          <% end %>
+        <% end %>
+      </div>
+
+      <div class="ca-section-head"><div><h3>Packaging</h3><p>Share of reported open net weight</p></div></div>
+      <div class="ca-pack-grid">
+        <% atlas.packaging.each do |group| %>
+          <% share = atlas.weight.zero? ? 0 : (100 * group[:weight] / atlas.weight).round(1) %>
+          <%= render layout: "cargo_atlas/filter_control", locals: { embedded: embedded, kind: "packing", value: group[:key], css: "ca-pack", project: atlas.project } do %>
+            <div class="ca-pack-top"><strong><%= group[:key] %></strong><span><%= share %>%</span></div>
+            <div class="ca-progress"><span style="width:<%= share %>%"></span></div>
+            <div class="ca-pack-bottom"><b><%= fmt.call(group[:weight]) %> MT</b><span><%= pluralize(group[:count], "lot") %></span></div>
+          <% end %>
+        <% end %>
+      </div>
+      <% if embedded %>
+        <div class="ca-footer"><span><%= atlas.linked_count %> of <%= atlas.lots.size %> open lots linked to Desk projects</span><%= link_to "View shipment register", cargo_atlas_path(anchor: "cargo-register"), class: "ca-link" %></div>
+      <% else %>
+        <%= render "cargo_atlas/register", atlas: atlas, fmt: fmt, selected_location: selected_location, selected_customer: selected_customer, selected_packing: selected_packing %>
+      <% end %>
+      <p class="ca-disclaimer">Fully paid lots are excluded from open-cargo totals. Reported situations and departures are not independently verified. <%= "#{atlas.missing_weights} open lots have no recorded weight." if atlas.missing_weights.positive? %></p>
+    <% end %>
+  </section>
+<% end %>

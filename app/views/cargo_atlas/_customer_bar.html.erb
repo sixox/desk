@@ -1,0 +1,5 @@
+<%= render layout: "cargo_atlas/filter_control", locals: { embedded: embedded, kind: "customer", value: group[:key], css: "ca-bar", project: project } do %>
+  <div class="ca-bar-text"><strong><%= group[:key] %></strong><span><%= fmt.call(group[:weight]) %> <small>MT</small></span></div>
+  <div class="ca-progress"><span style="width:<%= max.zero? ? 0 : (100 * group[:weight].to_f / max).round(2) %>%"></span></div>
+  <small><%= pluralize(group[:count], "lot") %></small>
+<% end %>

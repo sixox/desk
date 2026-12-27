@@ -1,0 +1,6 @@
+<% attrs = { class: css, style: local_assigns[:style], title: local_assigns[:label], aria: { label: local_assigns[:label] } } %>
+<% if embedded %>
+  <%= link_to cargo_atlas_path({kind.to_sym => value, project: project, anchor: "cargo-register"}), **attrs do %><%= yield %><% end %>
+<% else %>
+  <%= button_tag type: "button", **attrs, data: { action: "cargo-atlas#selectFilter", cargo_kind: kind, cargo_value: value, cargo_atlas_target: "control" }, aria: { label: local_assigns[:label], pressed: false } do %><%= yield %><% end %>
+<% end %>

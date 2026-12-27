@@ -249,6 +249,8 @@ class HomeController < ApplicationController
 
 load_project_dashboard
 
+    @cargo = CargoSnapshot.atlas unless @previous_cars_overview
+
     if !@previous_cars_overview && current_user.car_access? &&
        (current_user.is_manager || current_user.ceo? || current_user.cob? || current_user.admin?)
       snapshot = CarImportRecord.snapshot

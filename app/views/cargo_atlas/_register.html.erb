@@ -1,0 +1,29 @@
+<div class="ca-panel ca-register" id="cargo-register">
+  <div class="ca-panel-head"><div><h3>Open shipment register</h3><p><%= atlas.linked_count %> linked lots · select a project number to open Desk</p></div><span class="ca-pill" data-cargo-atlas-target="summary"><%= pluralize(atlas.lots.size, "lot") %> · <%= fmt.call(atlas.weight) %> MT</span></div>
+  <div class="ca-filters">
+    <label class="ca-search"><span>Search shipments</span><input type="search" placeholder="Project, PI, customer, note…" data-cargo-atlas-target="search" data-action="input->cargo-atlas#apply"></label>
+    <label><span>Location</span><%= select_tag "cargo_location", options_for_select([["All locations", ""], ["Bandar Abbas · all", "bnd_all"]] + atlas.locations.map { |g| [CargoAtlas::LOCATIONS.fetch(g[:key])[:label], g[:key]] }, selected_location), data: { cargo_atlas_target: "location", action: "change->cargo-atlas#apply" } %></label>
+    <label><span>Customer</span><%= select_tag "cargo_customer", options_for_select([["All customers", ""]] + atlas.customers.map { |g| [g[:key], g[:key]] }, selected_customer), data: { cargo_atlas_target: "customer", action: "change->cargo-atlas#apply" } %></label>
+    <label><span>Packaging</span><%= select_tag "cargo_packing", options_for_select([["All packaging", ""]] + atlas.packaging.map { |g| [g[:key], g[:key]] }, selected_packing), data: { cargo_atlas_target: "packing", action: "change->cargo-atlas#apply" } %></label>
+    <button type="button" class="ca-btn ca-btn--reset" data-action="cargo-atlas#reset">Clear filters</button>
+  </div>
+  <div class="ca-table-scroll">
+    <table class="ca-table">
+      <thead><tr><th>Project / PI</th><th>Reported location / situation</th><th>Customer / cargo</th><th>Destination</th><th class="ca-num">Net MT</th><th>Next update / shipping method</th></tr></thead>
+      <tbody>
+        <% atlas.lots.each do |lot| %>
+          <% location = CargoAtlas::LOCATIONS.fetch(lot["location"]); id = atlas.project_ids[lot["project_number"]] %>
+          <tr data-cargo-atlas-target="shipment" data-location="<%= lot["location"] %>" data-customer="<%= lot["customer_group"] %>" data-packing="<%= lot["pack_group"] %>" data-weight="<%= lot["weight"] %>">
+            <td data-label="Project / PI"><% if id %><%= link_to project_path(id), class: "ca-project" do %><%= lot["project"] %> <i class="fa-solid fa-arrow-up-right-from-square"></i><% end %><% else %><strong><%= lot["project"] %></strong><small class="ca-unlinked">No Desk match</small><% end %><small>PI <%= lot["pi"].presence || "—" %></small></td>
+            <td data-label="Reported situation"><span class="ca-location-tag" style="--ca-tone:<%= location[:color] %>"><span></span><%= location[:label] %></span><small><%= lot["situation"].presence || "Not recorded" %></small></td>
+            <td data-label="Customer / Cargo"><strong><%= lot["customer"].presence || "Not recorded" %></strong><small><%= lot["product"].presence || "—" %> · <%= lot["pack_group"] %></small></td>
+            <td data-label="Destination"><%= lot["destination"].presence || "—" %></td>
+            <td class="ca-num" data-label="Net MT"><strong><%= lot["weight"].present? ? fmt.call(BigDecimal(lot["weight"])) : "—" %></strong></td>
+            <td data-label="Next update / Shipping"><%= lot["display_note"].presence || "—" %><small><%= lot["shipping"].presence || "Shipping method not recorded" %></small></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+    <div class="ca-register-empty" data-cargo-atlas-target="empty" <%= 'hidden' if atlas.lots.any? %>>No open shipments match the selected filters.</div>
+  </div>
+</div>
