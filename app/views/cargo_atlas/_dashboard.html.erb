@@ -49,15 +49,7 @@
       </div>
 
       <% unless embedded %>
-        <details class="ca-changes">
-          <summary><i class="fa-solid fa-clock-rotate-left"></i><strong>Changes since previous upload</strong><span><%= atlas.previous_snapshot ? pluralize(atlas.changes.size, "update") : "First snapshot" %></span></summary>
-          <% if atlas.previous_snapshot %>
-            <p class="ca-muted">Compared with <%= atlas.previous_snapshot.filename %> · <%= l(atlas.previous_snapshot.created_at, format: :short) %></p>
-            <% if atlas.changes.empty? %><p>No open-cargo changes.</p><% else %>
-              <ul><% atlas.changes.each do |change| %><li><strong><%= change[:project] %></strong><span><%= change[:detail] %></span></li><% end %></ul>
-            <% end %>
-          <% else %><p>Upload another CSV to compare locations, quantities, payment status and operational notes.</p><% end %>
-        </details>
+        <%= render "cargo_atlas/changes", atlas: atlas, fmt: fmt %>
       <% end %>
 
       <div class="ca-main-grid">

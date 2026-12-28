@@ -30,9 +30,10 @@ class CargoSnapshot < ApplicationRecord
   def self.atlas(project: nil)
     latest, previous = order(id: :desc).limit(2).to_a
     rows = latest ? latest.lots : []
-    numbers = rows.filter_map { |row| row["project_number"] }.uniq
+    old_rows = previous ? previous.lots : []
+    numbers = (rows + old_rows).filter_map { |row| row["project_number"] }.uniq
     ids = Project.where(number: numbers).pluck(:number, :id).to_h
-    CargoAtlas.new(lots: rows, snapshot: latest, previous_lots: previous&.lots,
+    CargoAtlas.new(lots: rows, snapshot: latest, previous_lots: previous ? old_rows : nil,
                    previous_snapshot: previous, project: project, project_ids: ids)
   end
 end

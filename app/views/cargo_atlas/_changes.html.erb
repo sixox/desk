@@ -1,0 +1,116 @@
+<% entries = atlas.changes %>
+<% summary = atlas.change_summary %>
+<% kinds = {
+  updated: ["Updated", "Changed lots"],
+  added: ["New lot", "New lots"],
+  reopened: ["Reopened", "Reopened"],
+  paid: ["Marked paid", "Marked paid"],
+  removed: ["No longer listed", "No longer listed"],
+  ambiguous: ["Needs review", "Duplicate groups"]
+} %>
+<details class="ca-changes ca-changelog" id="cargo-changes">
+  <summary class="ca-change-toggle">
+    <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>
+    <strong>Changes since previous upload</strong>
+    <% if atlas.previous_snapshot %>
+      <span class="ca-change-count"><%= pluralize(entries.size, summary[:ambiguous].positive? ? "entry" : "lot") %></span>
+      <span class="ca-change-range"><%= l(atlas.previous_snapshot.created_at, format: :short) %> → <%= l(atlas.snapshot.created_at, format: :short) %></span>
+    <% else %>
+      <span class="ca-change-count">First snapshot</span>
+    <% end %>
+    <i class="fa-solid fa-chevron-down ca-change-chevron" aria-hidden="true"></i>
+  </summary>
+
+  <% if atlas.previous_snapshot %>
+    <div class="ca-change-content">
+      <div class="ca-change-overview">
+        <div class="ca-change-source">
+          <small>Previous snapshot</small>
+          <strong><%= atlas.previous_snapshot.filename %></strong>
+          <time datetime="<%= atlas.previous_snapshot.created_at.iso8601 %>"><%= l(atlas.previous_snapshot.created_at, format: :short) %></time>
+        </div>
+        <div class="ca-change-source ca-change-source--current">
+          <small>Current snapshot</small>
+          <strong><%= atlas.snapshot.filename %></strong>
+          <time datetime="<%= atlas.snapshot.created_at.iso8601 %>"><%= l(atlas.snapshot.created_at, format: :short) %></time>
+        </div>
+        <div class="ca-change-total">
+          <small>Open lots</small>
+          <strong><%= summary[:previous_count] %> <span class="ca-change-arrow" aria-hidden="true">→</span> <%= summary[:current_count] %></strong>
+          <% delta = summary[:current_count] - summary[:previous_count] %>
+          <span><%= "+" if delta.positive? %><%= delta %> net</span>
+        </div>
+        <div class="ca-change-total">
+          <small>Open net weight (MT)</small>
+          <strong><%= fmt.call(summary[:previous_weight]) %> <span class="ca-change-arrow" aria-hidden="true">→</span> <%= fmt.call(summary[:current_weight]) %></strong>
+          <% delta_mt = summary[:current_weight] - summary[:previous_weight] %>
+          <span><%= "+" if delta_mt.positive? %><%= fmt.call(delta_mt) %> MT net</span>
+        </div>
+      </div>
+      <% if summary[:previous_missing_weights].positive? || summary[:current_missing_weights].positive? %>
+        <p class="ca-change-help">Net weight totals exclude unrecorded weights (<%= summary[:previous_missing_weights] %> previous · <%= summary[:current_missing_weights] %> current).</p>
+      <% end %>
+      <% if entries.empty? %>
+        <div class="ca-change-empty"><i class="fa-regular fa-circle-check" aria-hidden="true"></i> No open-cargo changes between these snapshots.</div>
+      <% else %>
+        <div class="ca-change-categories">
+          <% { updated: :updated, added: :added, reopened: :reopened, paid: :marked_paid, removed: :removed, ambiguous: :ambiguous }.each do |kind, key| %>
+            <% next if summary[key].zero? %>
+            <span class="ca-change-badge ca-change-badge--<%= kind %>"><strong><%= summary[key] %></strong> <%= kinds.fetch(kind).last %></span>
+          <% end %>
+        </div>
+        <p class="ca-change-help">Only changed fields are shown for matched lots. New or missing rows include their recorded details. A missing row does not establish payment or delivery; reported movements and ETAs are not live tracking.</p>
+        <div class="ca-change-scroll">
+          <table class="ca-change-table" aria-label="Changes to open cargo between uploads">
+            <thead>
+              <tr><th scope="col">Customer / Lot</th><th scope="col">Changed field</th><th scope="col">Previous snapshot</th><th scope="col">Current snapshot</th></tr>
+            </thead>
+            <% entries.each do |entry| %>
+              <tbody class="ca-change-group">
+                <% entry[:fields].each_with_index do |field, index| %>
+                  <tr class="ca-change-row">
+                    <% if index.zero? %>
+                      <th scope="rowgroup" rowspan="<%= entry[:fields].size %>" class="ca-change-identity">
+                        <div class="ca-change-identity-head">
+                          <% if entry[:customer] %><strong class="ca-change-customer"><%= entry[:customer] %></strong><% end %>
+                          <span class="ca-change-badge ca-change-badge--<%= entry[:kind] %>"><%= kinds.fetch(entry[:kind]).first %></span>
+                        </div>
+                        <div class="ca-change-project">
+                          <% if (project_id = atlas.project_ids[entry[:project_number]]) %>
+                            <%= link_to project_path(project_id), class: "ca-project" do %><%= entry[:project] %> <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i><% end %>
+                          <% else %><strong><%= entry[:project] %></strong><% end %>
+                          <% if entry[:weight] %><span class="ca-change-weight"><%= fmt.call(entry[:weight]) %> MT</span><% end %>
+                        </div>
+                        <% if entry[:pi].present? %><small class="ca-change-pi">PI <%= entry[:pi] %></small><% end %>
+                      </th>
+                    <% end %>
+                    <th scope="row" class="ca-change-field"><%= field[:label] %></th>
+                    <% [[:before, "Previous"], [:after, "Current"]].each do |side, label| %>
+                      <% value = field[side] %>
+                      <td class="ca-change-value ca-change-value--<%= side %>" data-label="<%= label %> snapshot">
+                        <% if value.is_a?(Array) %>
+                          <% value.each do |description| %><div class="ca-change-unmatched"><%= description %></div><% end %>
+                        <% elsif value.is_a?(BigDecimal) %>
+                          <%= fmt.call(value) %> MT
+                        <% elsif value.nil? %>
+                          <span class="ca-change-null"><%= (entry[:kind] == :added && side == :before) || (entry[:kind] == :removed && side == :after) ? "Not listed" : "Not recorded" %></span>
+                        <% else %>
+                          <%= value %>
+                        <% end %>
+                        <% if side == :after && field[:hint].present? %>
+                          <small class="ca-change-hint"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> <%= field[:hint] %></small>
+                        <% end %>
+                      </td>
+                    <% end %>
+                  </tr>
+                <% end %>
+              </tbody>
+            <% end %>
+          </table>
+        </div>
+      <% end %>
+    </div>
+  <% else %>
+    <div class="ca-change-content"><div class="ca-change-empty">Upload another CSV to compare locations, operational notes, quantities and open-register changes.</div></div>
+  <% end %>
+</details>
