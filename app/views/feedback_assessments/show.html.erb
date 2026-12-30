@@ -1,0 +1,67 @@
+<div class="fb-page" dir="rtl" lang="fa">
+  <header class="fb-hero fb-hero-form"><div><div class="fb-kicker"><i class="fa-solid fa-compass"></i> ارزیابی 360 درجه · <%= feedback_type_label(@assessment.form_type) %></div><h1><%= @assessment.title %></h1><div class="fb-hero-person"><i class="fa-regular fa-user"></i> ارزیابی‌شونده: <strong><%= feedback_name(@assessment.subject) %></strong><span>·</span><%= feedback_relationship_label(@assessment) %></div></div><div class="fb-hero-icon"><i class="fa-solid fa-clipboard-question"></i></div></header>
+  <%= render "feedback_assessments/nav" %>
+  <% if @assessment.submitted_at_in_database.present? %>
+    <div class="fb-completion">
+      <div class="fb-completion-icon"><i class="fa-solid fa-check"></i></div><h2>ارزیابی شما ثبت شد</h2><p>از مشارکت شما متشکریم. پاسخ‌ها به‌صورت محرمانه ثبت شده و دیگر قابل ویرایش نیستند.</p><div class="fb-completion-meta"><span>زمان ثبت نهایی</span><strong dir="ltr"><%= feedback_date(@assessment.submitted_at) %></strong></div><%= link_to "بازگشت به ارزیابی‌های من", feedback_assessments_path, class: "fb-btn fb-btn-primary", data: { turbo: false } %>
+    </div>
+  <% else %>
+    <% questions = @assessment.questions; answers = @assessment.answers; groups = questions.group_by { |question| [question["audience"], question["competency"]] }; answered = answers.size; pct = feedback_percent(answered, questions.size) %>
+    <%= render "feedback_assessments/errors", assessment: @assessment %>
+    <%= form_with url: feedback_assessment_path(@assessment), method: :patch, local: true, data: { turbo: false, controller: "feedback-assessment", action: "change->feedback-assessment#updateProgress submit->feedback-assessment#confirmSubmission" }, class: "fb-fill-layout" do %>
+      <%= hidden_field_tag :lock_version, @assessment.lock_version %>
+      <aside class="fb-fill-aside">
+        <div class="fb-fill-sticky">
+          <div class="fb-panel fb-progress-card">
+            <h3>پیشرفت ارزیابی</h3>
+            <div class="fb-progress-value"><strong data-feedback-assessment-target="count"><%= answered %></strong><span> از <%= questions.size %> پرسش</span></div>
+            <div class="fb-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<%= pct %>" aria-label="پیشرفت پاسخ‌دهی"><span data-feedback-assessment-target="progress" style="width:<%= pct %>%"></span></div>
+            <button type="button" class="fb-link-btn" data-action="feedback-assessment#jumpToUnanswered" data-feedback-assessment-target="jump"><i class="fa-solid fa-arrow-down" aria-hidden="true"></i> اولین پرسش بی‌پاسخ</button>
+            <button type="submit" name="intent" value="draft" class="fb-btn fb-btn-secondary fb-full"><i class="fa-regular fa-floppy-disk"></i> ذخیره پیش‌نویس</button>
+          </div>
+          <details class="fb-panel fb-competency-nav" open>
+            <summary>شایستگی‌ها <span><%= groups.size %></span></summary>
+            <% groups.each_with_index do |((audience, competency), rows), idx| %>
+              <% count = rows.count { |question| answers.key?(question["code"]) } %>
+              <a href="#fb-competency-<%= idx %>" class="fb-competency-link"><span><%= competency %></span><small data-feedback-assessment-target="navCount" data-section="<%= idx %>"><%= count %>/<%= rows.size %></small></a>
+            <% end %>
+          </details>
+        </div>
+      </aside>
+      <div class="fb-fill-main">
+        <section class="fb-scale">
+          <div class="fb-scale-top"><h2>راهنمای پاسخ‌دهی</h2><span class="fb-tag fb-type-general"><i class="fa-solid fa-lock"></i> محرمانه</span></div>
+          <p>برای هر رفتار، میزان تکرار آن را در دوره ارزیابی در نظر بگیرید. اگر رفتار را مشاهده نکرده‌اید یا مرتبط نیست، گزینه «مشاهده نکردم» را انتخاب کنید.</p>
+          <div class="fb-scale-items"><% FeedbackAssessmentQuestionnaire::RATINGS.each do |value, label| %><div class="fb-scale-item"><b class="fb-scale-<%= value %>"><%= value == "na" ? "—" : value %></b><small><%= label %></small></div><% end %></div>
+        </section>
+        <% groups.each_with_index do |((audience, competency), rows), idx| %>
+          <% count = rows.count { |question| answers.key?(question["code"]) } %>
+          <section class="fb-question-section" id="fb-competency-<%= idx %>" data-feedback-assessment-target="section" data-section="<%= idx %>">
+            <header><div><span class="fb-section-type"><%= FeedbackAssessmentQuestionnaire::AUDIENCE_LABELS.fetch(audience) %></span><h2><%= competency %></h2></div><span class="fb-section-count" data-section-progress><%= count %> از <%= rows.size %></span></header>
+            <% rows.each do |question| %>
+              <% code = question.fetch("code"); selected = answers[code] %>
+              <fieldset class="fb-question <%= 'is-answered' if selected %>" data-feedback-assessment-target="question">
+                <legend><span class="fb-question-code" dir="ltr"><%= code %></span><span><%= question.fetch("text") %></span></legend>
+                <%= hidden_field_tag "feedback_answers[#{code}]", "", id: nil %>
+                <div class="fb-rating-options">
+                  <% FeedbackAssessmentQuestionnaire::RATINGS.each do |value, label| %>
+                    <% input_id = "fb-q-#{code.tr('.', '-')}-#{value}" %>
+                    <div class="fb-rating-option">
+                      <%= radio_button_tag "feedback_answers[#{code}]", value, selected == value, id: input_id %>
+                      <%= label_tag input_id, class: "fb-rating-label fb-rating-#{value}", title: label do %><strong><%= value == "na" ? "—" : value %></strong><small><%= value == "na" ? "مشاهده نکردم" : label %></small><% end %>
+                    </div>
+                  <% end %>
+                </div>
+              </fieldset>
+            <% end %>
+          </section>
+        <% end %>
+        <section class="fb-panel fb-final">
+          <h2>ثبت ارزیابی</h2><p>با ثبت نهایی، امکان تغییر پاسخ‌ها وجود نخواهد داشت.</p>
+          <label class="fb-confirm-missing"><%= check_box_tag :missing_as_unobserved, "1", false %><span>در ثبت نهایی، سؤال‌های بی‌پاسخ را به‌عنوان «مشاهده نکردم / مرتبط نیست» ثبت کن.</span></label>
+          <div class="fb-form-actions"><button type="submit" name="intent" value="submit" class="fb-btn fb-btn-primary"><i class="fa-solid fa-check"></i> ثبت نهایی</button><button type="submit" name="intent" value="draft" class="fb-btn fb-btn-secondary"><i class="fa-regular fa-floppy-disk"></i> ذخیره پیش‌نویس</button></div>
+        </section>
+      </div>
+    <% end %>
+  <% end %>
+</div>

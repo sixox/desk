@@ -109,6 +109,15 @@ Rails.application.routes.draw do
       get :sixox
     end
   end
+  resources :feedback_assessments, path: "assessment-360", only: [:index, :new, :create, :show, :update] do
+    collection do
+      get :results
+      get :export
+    end
+    member do
+      get :result
+    end
+  end
   resources :suppliers
   get "cargo_atlas", to: "cargo_atlas#index", as: :cargo_atlas
   post "cargo_atlas/import", to: "cargo_atlas#import", as: :import_cargo_atlas

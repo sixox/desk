@@ -1,0 +1,28 @@
+<% prefix = "feedback_period[assignments][#{index}]" %>
+<div class="fb-batch-row" data-feedback-period-target="row">
+  <div class="fb-row-head">
+    <strong><i class="fa-solid fa-list-check"></i> فرم <span data-row-number><%= index.is_a?(Integer) ? index + 1 : "" %></span></strong>
+    <div class="fb-row-tools">
+      <button type="button" class="fb-row-action" data-action="feedback-period#copyRow" title="کپی مشخصات این ردیف"><i class="fa-regular fa-copy"></i><span>کپی</span></button>
+      <button type="button" class="fb-row-action fb-row-remove" data-action="feedback-period#removeRow" title="حذف این ردیف از فرم ثبت"><i class="fa-regular fa-trash-can"></i><span>حذف</span></button>
+    </div>
+  </div>
+  <div class="fb-row-fields">
+    <div class="fb-field">
+      <%= label_tag "#{prefix}[subject_id]", "ارزیابی‌شونده" %>
+      <%= select_tag "#{prefix}[subject_id]", options_for_select([["انتخاب شخص", ""]] + user_options, assignment.subject_id), data: { row_field: "subject" } %>
+    </div>
+    <div class="fb-field">
+      <%= label_tag "#{prefix}[filler_id]", "ارزیاب (تکمیل‌کننده)" %>
+      <%= select_tag "#{prefix}[filler_id]", options_for_select([["انتخاب ارزیاب", ""]] + user_options, assignment.filler_id), data: { row_field: "filler" } %>
+    </div>
+    <div class="fb-field">
+      <%= label_tag "#{prefix}[form_type]", "نوع پرسشنامه" %>
+      <%= select_tag "#{prefix}[form_type]", options_for_select(FeedbackAssessmentQuestionnaire::TYPES.map { |key, type| ["#{type[:label]} — #{FeedbackAssessmentQuestionnaire.count_for(key)} پرسش", key] }, assignment.form_type.presence || "general"), data: { row_field: "type" } %>
+    </div>
+    <div class="fb-field">
+      <%= label_tag "#{prefix}[reviewer_relationship]", "نسبت ارزیاب (اختیاری)" %>
+      <%= select_tag "#{prefix}[reviewer_relationship]", options_for_select([["مشخص نشده", ""]] + FeedbackAssessmentQuestionnaire::RELATIONSHIPS.map { |key, label| [label, key] }, assignment.reviewer_relationship), data: { row_field: "relationship" } %>
+    </div>
+  </div>
+</div>

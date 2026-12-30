@@ -1,0 +1,40 @@
+<div class="fb-page" dir="rtl" lang="fa">
+  <% adding = @period.persisted? %>
+  <header class="fb-hero">
+    <div><div class="fb-kicker"><i class="fa-solid fa-compass"></i> ارزیابی ۳۶۰ درجه</div><h1><%= adding ? "افزودن فرم به دوره" : "ایجاد دوره ارزیابی" %></h1><p><%= adding ? @period.title : "یک عنوان ایجاد کنید و فرم‌های مربوط به آن را به ارزیاب‌ها اختصاص دهید." %></p></div>
+    <div class="fb-hero-icon"><i class="fa-solid fa-layer-group"></i></div>
+  </header>
+  <%= render "feedback_assessments/nav" %>
+  <% if @period.errors.any? || @batch_errors.any? %>
+    <div class="fb-errors" role="alert"><strong>ثبت انجام نشد. موارد زیر را بررسی کنید:</strong><ul>
+      <% (@period.errors.full_messages + @batch_errors).uniq.each do |message| %><li><%= message %></li><% end %>
+    </ul></div>
+  <% end %>
+  <% user_options = @users.map { |user| [feedback_name(user), user.id] } %>
+  <%= form_with url: feedback_assessments_path(period_id: (adding ? @period.id : nil)), method: :post, local: true, data: { turbo: false, controller: "feedback-period", feedback_period_max_value: FeedbackAssessmentBatch::MAX_ROWS, action: "change->feedback-period#refresh" }, class: "fb-period-form" do %>
+    <section class="fb-panel">
+      <div class="fb-panel-heading"><h2><i class="fa-solid fa-folder-open"></i> عنوان دوره</h2><p>همه فرم‌های زیر، اکنون و در آینده، به همین دوره تعلق دارند.</p></div>
+      <% if adding %>
+        <div class="fb-period-locked"><i class="fa-solid fa-lock"></i><strong><%= @period.title %></strong></div>
+        <%= hidden_field_tag "feedback_period[title]", @period.title %>
+      <% else %>
+        <div class="fb-field"><%= label_tag "feedback_period[title]", "عنوان دوره ارزیابی" %><%= text_field_tag "feedback_period[title]", @period.title, required: true, maxlength: 180, autocomplete: "off", placeholder: "مثلاً ارزیابی ۳۶۰ سال ۱۴۰۵" %></div>
+      <% end %>
+    </section>
+    <section class="fb-panel fb-batch-panel">
+      <div class="fb-batch-header"><div class="fb-panel-heading"><h2>تخصیص پرسشنامه‌ها</h2><p>در هر ردیف مشخص کنید چه کسی برای چه شخصی کدام فرم را تکمیل کند. برای ارزیاب دیگر، ردیف جدید اضافه کنید.</p></div><span class="fb-count"><span data-feedback-period-target="count"><%= @assignments.size %></span> ردیف</span></div>
+      <div class="fb-batch-list" data-feedback-period-target="list">
+        <% @assignments.each_with_index do |assignment, index| %>
+          <%= render "feedback_assessments/assignment_row", assignment: assignment, index: index, user_options: user_options %>
+        <% end %>
+      </div>
+      <template data-feedback-period-target="template"><%= render "feedback_assessments/assignment_row", assignment: FeedbackAssessment.new(form_type: "general"), index: "NEW_ROW", user_options: user_options %></template>
+      <div class="fb-batch-add"><button type="button" class="fb-btn fb-btn-secondary" data-feedback-period-target="add" data-action="feedback-period#addRow"><i class="fa-solid fa-plus"></i> افزودن ردیف جدید</button><small>برای یک ارزیابی‌شونده با چند ارزیاب، از دکمه کپی استفاده کنید.</small></div>
+      <% unless adding %><p class="fb-muted fb-period-hint">می‌توانید دوره را بدون فرم ثبت کنید و بعداً تخصیص‌ها را اضافه کنید. ردیف خالی ذخیره نمی‌شود.</p><% end %>
+    </section>
+    <div class="fb-period-footer">
+      <div><strong data-feedback-period-target="ready">۰</strong> فرم آماده ثبت <small>هر ردیف یک فرم اختصاصی است.</small></div>
+      <div class="fb-form-actions"><%= submit_tag(adding ? "ثبت فرم‌های جدید" : "ثبت دوره و فرم‌ها", class: "fb-btn fb-btn-primary") %><%= link_to "انصراف", results_feedback_assessments_path(period_id: (adding ? @period.id : nil)), class: "fb-btn fb-btn-secondary", data: { turbo: false } %></div>
+    </div>
+  <% end %>
+</div>

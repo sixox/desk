@@ -1,0 +1,25 @@
+<div class="fb-page" dir="rtl" lang="fa">
+  <header class="fb-hero"><div><div class="fb-kicker"><i class="fa-solid fa-lock"></i> نتیجه محرمانه · ارزیابی 360 درجه</div><h1><%= @assessment.title %></h1><div class="fb-hero-person">ارزیابی‌شونده: <strong><%= feedback_name(@assessment.subject) %></strong><span>·</span> ارزیاب: <strong><%= feedback_name(@assessment.filler) %></strong></div></div><div class="fb-hero-actions"><%= link_to results_feedback_assessments_path(period_id: @assessment.feedback_assessment_period_id, subject_id: @assessment.subject_id), class: "fb-btn fb-btn-light", data: { turbo: false } do %><i class="fa-solid fa-arrow-right"></i> نتایج این فرد<% end %></div></header>
+  <%= render "feedback_assessments/nav" %>
+  <div class="fb-detail-meta"><span class="fb-tag fb-type-<%= @assessment.form_type %>"><%= feedback_type_label(@assessment.form_type) %></span><span class="fb-tag fb-tag-submitted"><i class="fa-solid fa-check"></i> ثبت نهایی</span><span>گروه ارزیاب: <strong><%= feedback_relationship_label(@assessment) %></strong></span><span>زمان ثبت: <strong dir="ltr"><%= feedback_date(@assessment.submitted_at) %></strong></span></div>
+  <div class="fb-metrics fb-metrics-four">
+    <% [["میانگین کل از ۵", feedback_score(@summary[:mean]), "fa-chart-simple", "teal"], ["میانگین عمومی از ۵", feedback_score(@summary[:common_mean]), "fa-star", ""], ["پاسخ امتیازدار", @summary[:rated], "fa-check", ""], ["مشاهده نشده", @summary[:not_observed], "fa-eye-slash", "amber"]].each do |label, value, icon, tone| %><div class="fb-metric fb-metric--<%= tone %>"><div><small><%= label %></small><strong><%= value %></strong></div><i class="fa-solid <%= icon %>"></i></div><% end %>
+  </div>
+  <section class="fb-panel fb-result-chart">
+    <div class="fb-panel-heading"><h2>نمودار شایستگی‌ها</h2><p>میانگین هر شایستگی بر اساس پاسخ‌های قابل امتیازدهی</p></div><%= render "feedback_assessments/competencies", stats: @summary %>
+  </section>
+  <section class="fb-section">
+    <div class="fb-section-heading"><div><h2>پاسخ‌های ثبت‌شده</h2><p>نسخه پرسشنامه: <span dir="ltr"><%= @assessment.questionnaire_version %></span></p></div><span class="fb-count"><%= @assessment.question_count %> پرسش</span></div>
+    <% answers = @assessment.answers %>
+    <% @assessment.questions.group_by { |question| [question["audience"], question["competency"]] }.each do |(audience, competency), questions| %>
+      <% stats = @summary[:competencies].find { |item| item[:audience] == audience && item[:label] == competency } %>
+      <details class="fb-result-detail" open>
+        <summary><span><small><%= FeedbackAssessmentQuestionnaire::AUDIENCE_LABELS.fetch(audience) %></small><strong><%= competency %></strong></span><span class="fb-detail-score"><%= feedback_score(stats && stats[:mean]) %> <small>/ 5</small><i class="fa-solid fa-chevron-down"></i></span></summary>
+        <% questions.each do |question| %>
+          <% value = answers[question["code"]]; numeric = %w[1 2 3 4 5].include?(value) %>
+          <div class="fb-result-question"><div><span class="fb-question-code" dir="ltr"><%= question["code"] %></span><strong><%= question["text"] %></strong></div><span class="fb-result-rating <%= numeric ? "fb-result-rating-#{value}" : "fb-result-rating-na" %>"><b><%= numeric ? value : "—" %></b><small><%= numeric ? FeedbackAssessmentQuestionnaire::RATINGS.fetch(value) : "مشاهده نکردم / مرتبط نیست" %></small></span></div>
+        <% end %>
+      </details>
+    <% end %>
+  </section>
+</div>

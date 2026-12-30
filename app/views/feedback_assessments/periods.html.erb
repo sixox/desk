@@ -1,0 +1,32 @@
+<div class="fb-page" dir="rtl" lang="fa">
+  <header class="fb-hero">
+    <div><div class="fb-kicker"><i class="fa-solid fa-lock"></i> ارزیابی ۳۶۰ درجه · محرمانه</div><h1>دوره‌های ارزیابی</h1><p>دوره موردنظر را باز کنید تا همه فرم‌ها، وضعیت تکمیل و نتایج افراد را مشاهده کنید.</p></div>
+    <div class="fb-hero-actions"><% if FeedbackAssessmentAccess.create?(current_user) %><%= link_to export_feedback_assessments_path, class: "fb-btn fb-btn-light", data: { turbo: false } do %><i class="fa-solid fa-file-csv"></i> CSV همه دوره‌ها<% end %><% end %></div>
+  </header>
+  <%= render "feedback_assessments/nav" %>
+  <div class="fb-metrics">
+    <% [["دوره‌های ارزیابی", @period_cards.size, "fa-folder-open", ""], ["همه فرم‌ها", @period_cards.sum { |card| card[:assigned] }, "fa-clipboard-list", ""], ["ثبت نهایی شده", @period_cards.sum { |card| card[:submitted] }, "fa-circle-check", "teal"]].each do |label, value, icon, tone| %>
+      <div class="fb-metric fb-metric--<%= tone %>"><div><small><%= label %></small><strong><%= value %></strong></div><i class="fa-solid <%= icon %>"></i></div>
+    <% end %>
+  </div>
+  <section class="fb-section">
+    <div class="fb-section-heading"><div><h2>همه دوره‌ها</h2><p>هر دوره مجموعه‌ای مستقل از پرسشنامه‌ها و نتایج ارزیابی است.</p></div><span class="fb-count"><%= @period_cards.size %> دوره</span></div>
+    <% if @period_cards.empty? %>
+      <div class="fb-empty"><i class="fa-regular fa-folder-open"></i><strong>هنوز دوره‌ای ایجاد نشده است.</strong><% if FeedbackAssessmentAccess.create?(current_user) %><%= link_to "ایجاد اولین دوره", new_feedback_assessment_path, class: "fb-btn fb-btn-primary", data: { turbo: false } %><% end %></div>
+    <% else %>
+      <div class="fb-period-grid">
+        <% @period_cards.each do |card| %>
+          <% period = card[:period]; pct = feedback_percent(card[:submitted], card[:assigned]) %>
+          <article class="fb-period-card">
+            <div class="fb-period-card-top"><div class="fb-period-card-icon"><i class="fa-solid fa-folder-open"></i></div><span class="fb-tag <%= card[:assigned].positive? && card[:assigned] == card[:submitted] ? 'fb-tag-submitted' : 'fb-tag-pending' %>"><%= card[:assigned].zero? ? "بدون فرم" : (card[:submitted] == card[:assigned] ? "تکمیل شده" : "در حال تکمیل") %></span></div>
+            <h3><%= link_to period.title, results_feedback_assessments_path(period_id: period.id), data: { turbo: false } %></h3>
+            <small class="fb-period-created">ایجاد: <span dir="ltr"><%= feedback_date(period.created_at) %></span></small>
+            <div class="fb-period-card-stats"><div><strong><%= card[:assigned] %></strong><small>فرم اختصاص یافته</small></div><div><strong><%= card[:subjects] %></strong><small>ارزیابی‌شونده</small></div><div><strong><%= card[:submitted] %></strong><small>نهایی شده</small></div></div>
+            <div class="fb-period-progress"><span>پیشرفت دوره</span><strong><%= pct %>%</strong></div><div class="fb-progress-track" role="progressbar" aria-label="پیشرفت دوره" aria-valuenow="<%= pct %>" aria-valuemin="0" aria-valuemax="100"><span style="width:<%= pct %>%"></span></div>
+            <div class="fb-period-card-bottom"><%= link_to results_feedback_assessments_path(period_id: period.id), class: "fb-btn fb-btn-primary", data: { turbo: false } do %>مشاهده دوره <i class="fa-solid fa-arrow-left"></i><% end %><% if FeedbackAssessmentAccess.create?(current_user) %><%= link_to new_feedback_assessment_path(period_id: period.id), class: "fb-btn fb-btn-secondary", data: { turbo: false } do %><i class="fa-solid fa-plus"></i> افزودن فرم<% end %><% end %></div>
+          </article>
+        <% end %>
+      </div>
+    <% end %>
+  </section>
+</div>

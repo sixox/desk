@@ -1,0 +1,15 @@
+<nav class="fb-nav" aria-label="بخش‌های ارزیابی ۳۶۰">
+  <%= link_to feedback_assessments_path, class: "fb-nav-link #{'is-active' if %w[index show update].include?(action_name)}", data: { turbo: false } do %>
+    <i class="fa-solid fa-inbox" aria-hidden="true"></i> ارزیابی‌های من
+  <% end %>
+  <% if FeedbackAssessmentAccess.results?(current_user) %>
+    <%= link_to results_feedback_assessments_path, class: "fb-nav-link #{'is-active' if %w[results result].include?(action_name)}", data: { turbo: false } do %>
+      <i class="fa-solid fa-chart-simple" aria-hidden="true"></i> دوره‌ها و نتایج
+    <% end %>
+  <% end %>
+  <% if FeedbackAssessmentAccess.create?(current_user) %>
+    <%= link_to new_feedback_assessment_path, class: "fb-nav-link fb-nav-new #{'is-active' if %w[new create].include?(action_name)}", data: { turbo: false } do %>
+      <i class="fa-solid fa-plus" aria-hidden="true"></i> ایجاد دوره
+    <% end %>
+  <% end %>
+</nav>

@@ -1,0 +1,82 @@
+<div class="fb-page" dir="rtl" lang="fa">
+  <header class="fb-hero"><div><div class="fb-kicker"><i class="fa-solid fa-lock"></i> دوره ارزیابی ۳۶۰ · محرمانه</div><h1><%= @period.title %></h1><p>تمام پرسشنامه‌ها، وضعیت تکمیل و نتایج افراد در این دوره.</p></div><div class="fb-hero-actions">
+    <% if FeedbackAssessmentAccess.create?(current_user) %>
+      <%= link_to new_feedback_assessment_path(period_id: @period.id), class: "fb-btn fb-btn-light", data: { turbo: false } do %><i class="fa-solid fa-plus"></i> افزودن فرم<% end %>
+      <%= link_to export_feedback_assessments_path(feedback_filter_params.merge("period_id" => @period.id).except("title")), class: "fb-btn fb-btn-light", data: { turbo: false } do %><i class="fa-solid fa-file-csv"></i> CSV این دوره<% end %>
+    <% end %>
+  </div></header>
+  <%= render "feedback_assessments/nav" %>
+  <div class="fb-period-context"><%= link_to results_feedback_assessments_path, class: "fb-btn fb-btn-secondary", data: { turbo: false } do %><i class="fa-solid fa-arrow-right"></i> همه دوره‌ها<% end %><span><i class="fa-regular fa-folder-open"></i> <%= @period.title %></span></div>
+  <section class="fb-panel fb-filters">
+    <%= form_with url: results_feedback_assessments_path, method: :get, local: true, data: { turbo: false }, class: "fb-filter-grid fb-period-filter-grid" do %>
+      <%= hidden_field_tag :period_id, @period.id %>
+      <div class="fb-field"><%= label_tag :subject_id, "ارزیابی‌شونده" %><%= select_tag :subject_id, options_for_select([["همه افراد", ""]] + @users.map { |user| [feedback_name(user), user.id] }, params[:subject_id]) %></div>
+      <div class="fb-field"><%= label_tag :filler_id, "ارزیاب" %><%= select_tag :filler_id, options_for_select([["همه ارزیاب‌ها", ""]] + @users.map { |user| [feedback_name(user), user.id] }, params[:filler_id]) %></div>
+      <div class="fb-field"><%= label_tag :form_type, "نوع فرم" %><%= select_tag :form_type, options_for_select([["همه نوع‌ها", ""]] + FeedbackAssessmentQuestionnaire::TYPES.map { |key, type| [type[:label], key] }, params[:form_type]) %></div>
+      <div class="fb-field"><%= label_tag :status, "وضعیت" %><%= select_tag :status, options_for_select([["همه", ""], ["ثبت نهایی شده", "submitted"], ["در انتظار پاسخ", "pending"]], params[:status]) %></div>
+      <div class="fb-filter-actions"><button type="submit" class="fb-btn fb-btn-primary"><i class="fa-solid fa-filter"></i> اعمال فیلتر</button><%= link_to "پاک کردن", results_feedback_assessments_path(period_id: @period.id), class: "fb-btn fb-btn-secondary", data: { turbo: false } %></div>
+    <% end %>
+  </section>
+  <div class="fb-metrics fb-metrics-four">
+    <% [["فرم‌های اختصاص‌یافته", @summary[:assigned], "fa-clipboard-list", ""], ["ثبت نهایی", @summary[:submitted], "fa-circle-check", "teal"], ["در انتظار تکمیل", @summary[:pending], "fa-clock", "amber"], ["درصد تکمیل", "#{feedback_percent(@summary[:submitted], @summary[:assigned])}%", "fa-chart-line", ""]].each do |label, value, icon, tone| %>
+      <div class="fb-metric fb-metric--<%= tone %>"><div><small><%= label %></small><strong><%= value %></strong></div><i class="fa-solid <%= icon %>"></i></div>
+    <% end %>
+  </div>
+  <section class="fb-section">
+    <div class="fb-section-heading"><div><h2>تحلیل به تفکیک فرد</h2><p>هر کارت مربوط به یک شخص در این دوره است؛ فقط پاسخ‌های نهایی در امتیازها محاسبه می‌شوند.</p></div><span class="fb-count"><%= @groups.size %> گروه</span></div>
+    <% if @groups.empty? %>
+      <div class="fb-empty"><i class="fa-solid fa-magnifying-glass"></i><strong>فرمی برای فیلترهای انتخابی یافت نشد.</strong><p>فیلترها را تغییر دهید یا به این دوره فرم اضافه کنید.</p></div>
+    <% else %>
+      <div class="fb-result-groups">
+        <% @groups.each do |group| %>
+          <% stats = group[:summary]; pct = feedback_percent(stats[:submitted], stats[:assigned]) %>
+          <article class="fb-result-group">
+            <div class="fb-group-top">
+              <div class="fb-person"><span class="fb-avatar"><%= feedback_name(group[:subject]).first %></span><div><h3><%= feedback_name(group[:subject]) %></h3><small><%= stats[:assigned] %> فرم در این دوره</small></div></div>
+              <div class="fb-group-score"><small>میانگین عمومی</small><strong><%= feedback_score(stats[:common_mean]) %><small> / 5</small></strong></div>
+            </div>
+            <div class="fb-group-metrics"><span><strong><%= stats[:submitted] %>/<%= stats[:assigned] %></strong> فرم نهایی</span><span><strong><%= stats[:raters] %></strong> ارزیاب</span><span><strong><%= stats[:rated] %></strong> پاسخ امتیازدار</span></div>
+            <div class="fb-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<%= pct %>" aria-label="درصد تکمیل فرم‌ها"><span style="width:<%= pct %>%"></span></div>
+            <details class="fb-group-details">
+              <summary>جزئیات شایستگی‌ها <span><i class="fa-solid fa-chevron-down"></i></span></summary>
+              <p class="fb-muted">میانگین کل پاسخ‌های امتیازدار: <strong><%= feedback_score(stats[:mean]) %></strong> از ۵ · <%= stats[:not_observed] %> پاسخ مشاهده‌نشده</p>
+              <% if group[:rater_groups].any? %>
+                <h4>مقایسه میانگین عمومی بر اساس گروه ارزیاب</h4>
+                <div class="fb-rater-breakdown">
+                  <% group[:rater_groups].each do |rater_group| %>
+                    <% rater_stats = rater_group[:summary] %>
+                    <div class="fb-rater-card"><span><%= rater_group[:label] %></span><strong><%= feedback_score(rater_stats[:common_mean]) %> <small>/ 5</small></strong><small><%= rater_stats[:raters] %> ارزیاب · <%= rater_stats[:submitted] %> فرم</small></div>
+                  <% end %>
+                </div>
+              <% end %>
+              <%= render "feedback_assessments/competencies", stats: stats %>
+            </details>
+          </article>
+        <% end %>
+      </div>
+    <% end %>
+    <p class="fb-method"><i class="fa-solid fa-circle-info"></i> میانگین عمومی فقط سؤال‌های مشترک «همه» را شامل می‌شود. میانگین کل و هر شایستگی، میانگین حسابی پاسخ‌های ۱ تا ۵ است؛ مشاهده‌نشده‌ها و فرم‌های ناتمام حذف می‌شوند. «—» به معنی نبود امتیاز معتبر است.</p>
+  </section>
+  <section class="fb-section">
+    <div class="fb-section-heading"><div><h2>فهرست فرم‌های ارزیابی</h2><p>برای مشاهده پاسخ‌های هر فرم ثبت‌شده، جزئیات را باز کنید.</p></div><span class="fb-count"><%= @forms.size %> فرم</span></div>
+    <div class="fb-table-shell">
+      <table class="fb-table">
+        <thead><tr><th>ارزیابی‌شونده</th><th>شناسه فرم</th><th>ارزیاب</th><th>نوع فرم</th><th>وضعیت</th><th>زمان ثبت</th><th>نتیجه</th></tr></thead>
+        <tbody>
+          <% @forms.each do |form| %>
+            <tr>
+              <td data-label="ارزیابی‌شونده"><strong><%= feedback_name(form.subject) %></strong></td>
+              <td data-label="شناسه فرم"><span dir="ltr">#<%= form.id %></span></td>
+              <td data-label="ارزیاب"><strong><%= feedback_name(form.filler) %></strong><small><%= feedback_relationship_label(form) %></small></td>
+              <td data-label="نوع فرم"><span class="fb-tag fb-type-<%= form.form_type %>"><%= feedback_type_label(form.form_type) %></span></td>
+              <td data-label="وضعیت"><span class="fb-tag <%= form.submitted? ? 'fb-tag-submitted' : 'fb-tag-pending' %>"><%= feedback_status_label(form) %></span></td>
+              <td data-label="زمان ثبت"><span dir="ltr"><%= feedback_date(form.submitted_at) %></span></td>
+              <td data-label="نتیجه"><% if form.submitted? %><%= link_to "مشاهده نتیجه", result_feedback_assessment_path(form), class: "fb-btn fb-btn-small", data: { turbo: false } %><% else %><span class="fb-muted">—</span><% end %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+      <% if @forms.empty? %><div class="fb-empty fb-empty-compact">فرمی یافت نشد.</div><% end %>
+    </div>
+  </section>
+</div>

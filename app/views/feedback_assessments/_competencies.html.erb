@@ -1,0 +1,18 @@
+<% if stats[:competencies].empty? %>
+  <div class="fb-empty fb-empty-compact">هنوز پاسخ نهایی برای این ارزیابی دریافت نشده است.</div>
+<% else %>
+  <div class="fb-competency-chart">
+    <% stats[:competencies].group_by { |item| item[:audience] }.each do |audience, items| %>
+      <section class="fb-competency-block">
+        <h4><%= FeedbackAssessmentQuestionnaire::AUDIENCE_LABELS.fetch(audience) %></h4>
+        <% items.each do |item| %>
+          <div class="fb-score-line">
+            <div class="fb-score-label"><strong><%= item[:label] %></strong><span><b><%= feedback_score(item[:mean]) %></b><small> / 5</small></span></div>
+            <div class="fb-score-track" role="progressbar" aria-label="<%= item[:label] %>" aria-valuemin="0" aria-valuemax="5" aria-valuenow="<%= item[:mean] || 0 %>"><span style="width:<%= item[:mean] ? (item[:mean] * 20).round(2) : 0 %>%"></span></div>
+            <small><%= item[:rated] %> پاسخ امتیازدار · <%= item[:not_observed] %> مشاهده‌نشده</small>
+          </div>
+        <% end %>
+      </section>
+    <% end %>
+  </div>
+<% end %>

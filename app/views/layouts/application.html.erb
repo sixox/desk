@@ -34,7 +34,7 @@
 
   <%# <--------------- %>
 
-  <% if controller_name == 'meeting_minutes' %>
+  <% if %w[meeting_minutes feedback_assessments].include?(controller_name) %>
     <meta name="turbo-cache-control" content="no-cache">
   <% end %>
   <%= javascript_importmap_tags %>

@@ -1,0 +1,50 @@
+<div class="fb-page" dir="rtl" lang="fa">
+  <header class="fb-hero">
+    <div><div class="fb-kicker"><i class="fa-solid fa-compass" aria-hidden="true"></i> ارزیابی 360 درجه</div><h1>ارزیابی‌های من</h1><p>پرسشنامه‌هایی که برای تکمیل به شما اختصاص یافته‌اند.</p></div>
+    <div class="fb-hero-mark" aria-hidden="true"><span>360</span><i class="fa-solid fa-arrows-rotate"></i></div>
+  </header>
+  <%= render "feedback_assessments/nav" %>
+  <div class="fb-metrics">
+    <div class="fb-metric"><div><small>همه فرم‌ها</small><strong><%= @forms.size %></strong></div><i class="fa-solid fa-list-check"></i></div>
+    <div class="fb-metric fb-metric--amber"><div><small>در انتظار تکمیل</small><strong><%= @pending_forms.size %></strong></div><i class="fa-regular fa-clock"></i></div>
+    <div class="fb-metric fb-metric--teal"><div><small>ثبت نهایی شده</small><strong><%= @submitted_forms.size %></strong></div><i class="fa-solid fa-circle-check"></i></div>
+  </div>
+  <% if @period_groups.empty? %>
+    <div class="fb-empty"><i class="fa-regular fa-circle-check"></i><strong>فرمی به شما اختصاص داده نشده است.</strong><p>ارزیابی‌های جدید در این صفحه نمایش داده می‌شوند.</p></div>
+  <% end %>
+  <% @period_groups.each do |period, forms| %>
+    <% pending = forms.reject(&:submitted?); submitted = forms.select(&:submitted?) %>
+    <section class="fb-person-period">
+      <div class="fb-person-period-heading">
+        <div><i class="fa-solid fa-folder-open"></i><h2><%= period.title %></h2></div>
+        <span class="fb-count"><%= submitted.size %> از <%= forms.size %> فرم نهایی</span>
+      </div>
+      <% if pending.any? %>
+        <div class="fb-section-heading"><h3>در انتظار پاسخ</h3></div>
+        <div class="fb-assignment-grid">
+        <% pending.each do |form| %>
+          <% answered = form.answered_count; total = form.question_count; pct = feedback_percent(answered, total) %>
+          <article class="fb-assignment">
+            <div class="fb-assignment-top"><span class="fb-tag fb-type-<%= form.form_type %>"><%= feedback_type_label(form.form_type) %></span><span class="fb-tag fb-tag-pending"><%= feedback_status_label(form, reviewer: true) %></span></div>
+            <div class="fb-person"><span class="fb-avatar"><%= feedback_name(form.subject).first %></span><div><small>ارزیابی‌شونده</small><strong><%= feedback_name(form.subject) %></strong></div></div>
+            <div class="fb-assignment-progress"><div><small>پیشرفت پاسخ‌دهی</small><strong><%= answered %> از <%= total %></strong></div><div class="fb-progress-track" role="progressbar" aria-valuenow="<%= pct %>" aria-valuemin="0" aria-valuemax="100" aria-label="پیشرفت پاسخ‌دهی"><span style="width:<%= pct %>%"></span></div></div>
+            <div class="fb-assignment-foot"><span class="fb-muted"><%= feedback_relationship_label(form) %> · <%= total %> پرسش</span><%= link_to(answered.zero? ? "شروع ارزیابی" : "ادامه ارزیابی", feedback_assessment_path(form), class: "fb-btn fb-btn-primary", data: { turbo: false }) %></div>
+          </article>
+        <% end %>
+        </div>
+      <% end %>
+      <% if submitted.any? %>
+        <div class="fb-section-heading fb-submitted-heading"><h3>تکمیل‌شده‌ها</h3></div>
+        <div class="fb-receipts">
+        <% submitted.each do |form| %>
+          <%= link_to feedback_assessment_path(form), class: "fb-receipt", data: { turbo: false } do %>
+            <span class="fb-receipt-icon"><i class="fa-solid fa-check" aria-hidden="true"></i></span>
+            <div class="fb-receipt-name"><strong><%= feedback_name(form.subject) %></strong><small><%= feedback_type_label(form.form_type) %></small></div>
+            <span class="fb-receipt-date" dir="ltr"><%= feedback_date(form.submitted_at) %></span><i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+          <% end %>
+        <% end %>
+        </div>
+      <% end %>
+    </section>
+  <% end %>
+</div>

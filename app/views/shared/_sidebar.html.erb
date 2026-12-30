@@ -33,7 +33,7 @@
         <% accounting_active = accounting_controllers.include?(controller_name) %>
 
         <% hr_controllers = %w[
-          documents experiences kpi_lists assessments satisfaction_forms
+          documents experiences kpi_lists assessments feedback_assessments satisfaction_forms
           stakeholder_survey_forms candidates managment_vacations salary_admin
           ] %>
           <% hr_active = hr_controllers.include?(controller_name) %>
@@ -302,6 +302,7 @@ style="<%= 'display: block;' if hr_active %>">
 <li><%= link_to "Experiences", experiences_path, data: { action: "click->cooladmin-sidebar#closeOnMobile" } %></li>
 <li><%= link_to "KPIs", kpi_lists_path, data: { action: "click->cooladmin-sidebar#closeOnMobile" } %></li>
 <li><%= link_to "Assessment Survey", assessments_path, data: { action: "click->cooladmin-sidebar#closeOnMobile" } %></li>
+<li class="<%= 'active' if controller_name == 'feedback_assessments' %>"><%= link_to "360 Assessment", feedback_assessments_path, data: { turbo: false, action: "click->cooladmin-sidebar#closeOnMobile" } %></li>
 <li><%= link_to "Satisfaction Survey", satisfaction_forms_path, data: { turbo: false, action: "click->cooladmin-sidebar#closeOnMobile" } %></li>
 <% if current_user.hr? && current_user.is_manager == true %>
   <li><%= link_to "Manage Survey Periods", manage_satisfaction_forms_path, data: { turbo: false, action: "click->cooladmin-sidebar#closeOnMobile" } %></li>
