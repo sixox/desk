@@ -1,7 +1,7 @@
 <%
   pi = @pi
   pending = !pi.confirmed? && !pi.rejected?
-  can_decide = pending && (current_user.ceo? || current_user.admin?)
+  can_decide = pending && (current_user.vc? || current_user.admin?)
   state, tone = if pi.confirmed? && pi.rejected?
     ['Conflicting status', 'danger']
   elsif pi.confirmed?

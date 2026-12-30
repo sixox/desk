@@ -123,7 +123,10 @@ class PisController < ApplicationController
   
 
 def confirm_or_reject
+  return head :forbidden unless current_user.vc? || current_user.admin?
   @pi = Pi.find(params[:id])
+  return head :unprocessable_entity if @pi.confirmed? || @pi.rejected?
+  return head :bad_request unless %w[confirm reject].include?(params[:decision])
 
   case params[:decision]
   when 'confirm'

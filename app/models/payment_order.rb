@@ -9,13 +9,14 @@ belongs_to :car_pi, class_name: 'CarImportRecord', optional: true
 validate :validate_car_pi_assignment
 
 def car_payment_visible_to?(user)
-  !mahramane? || user_id == user.id || user.ceo? || user.cob? || user.admin? ||
-    (user.accounting? && user.is_manager) || (user.procurement? && user.is_manager)
+  return false unless user
+  !mahramane? || user_id == user.id || user.vc? || user.ceo? || user.cob? || user.admin? ||
+    (user.accounting? && user.is_manager)
 end
 
 def self.car_payment_visible_scope(user)
-  return all if user.ceo? || user.cob? || user.admin? ||
-    (user.accounting? && user.is_manager) || (user.procurement? && user.is_manager)
+  return all if user.vc? || user.ceo? || user.cob? || user.admin? ||
+    (user.accounting? && user.is_manager)
   where(mahramane: [nil, false]).or(where(user_id: user.id))
 end
 
@@ -94,52 +95,121 @@ end
 
   # validate :coo_confirmation_requires_bank, unless: :skip_coo_confirmation_requirement
 
-  scope :filtered_by_role_and_dep_confirm, ->(current_user) {
-    where(department_confirm: [nil, false])
-    .where(rejected_at: [nil, false])
-    .joins(:user)
-    .where(users: { role: current_user.role })
-  }
+  scope :filtered_by_role, ->(actor) { joins(:user).where(users: { role: actor.role }) }
 
+  # These names are deliberately kept at the database layer for historical data.
+  # Former COO = new CEO; former CEO = new VC. No approvals are copied or erased.
+  APPROVAL_STAGES = {
+    manager: [:department_confirm, :department_confirmed_at, "Manager"],
+    accounting: [:accounting_confirm, :accounting_confirmed_at, "Accounting"],
+    ceo: [:coo_confirm, :coo_confirmed_at, "CEO"],
+    vc: [:ceo_confirm, :ceo_confirmed_at, "VC"],
+    cob: [:cob_confirm, :cob_confirmed_at, "COB"]
+  }.freeze
 
-  scope :filtered_by_role, ->(current_user) {
-    joins(:user)
-    .where(users: { role: current_user.role })
-  }
+  # Existing fully approved orders must not revert to pending on an unrelated edit,
+  # even if an old version allowed the final pair to approve without earlier flags.
+  def legacy_final_approval?
+    persisted? &&
+      ["wait for payment", "wait for delivery", "delivered"].include?(attribute_in_database("status")) &&
+      ceo_confirm? && cob_confirm?
+  end
 
-  scope :not_confirmed_by_ceo_but_by_coo_and_accounting, -> {
-    where(ceo_confirm: [nil, false])
-    .where(coo_confirm: true)
-    .where(accounting_confirm: true)
-    .where(department_confirm: true)
-    .where(rejected_at: [nil, false])
+  def approval_complete?
+    APPROVAL_STAGES.values.all? { |column, _, _| public_send(column) == true } ||
+      legacy_final_approval?
+  end
 
+  def approval_pending?
+    rejected_at.blank? && status != "rejected" && !approval_complete?
+  end
 
-  }
+  def approval_step_for(actor)
+    return unless actor && car_payment_visible_to?(actor) && approval_pending?
 
-  scope :not_confirmed_by_cob_but_by_ceo_and_accounting, -> {
-    where(cob_confirm: [nil, false])
-    .where(coo_confirm: true)
-    .where(accounting_confirm: true)
-    .where(department_confirm: true)
-    .where(rejected_at: [nil, false])
+    unless department_confirm?
+      return :manager if actor.payment_order_manager_roles.include?(user.role)
+      return
+    end
+    unless accounting_confirm?
+      return :accounting if actor.payment_order_accounting_approver?
+      return
+    end
+    unless coo_confirm?
+      return :ceo if actor.ceo?
+      return
+    end
+    return :vc if actor.vc? && !ceo_confirm?
+    return :cob if actor.cob? && !cob_confirm?
+    nil
+  end
 
+  def confirmable_by?(actor)
+    approval_step_for(actor).present?
+  end
 
-  }
+  # Call only while holding the order's row lock; the action and all UIs use
+  # approval_step_for so a direct PATCH cannot skip a stage.
+  def confirm_stage!(step, actor)
+    raise ArgumentError, "Not authorized for this approval" unless step && approval_step_for(actor) == step
+    flag, timestamp, = APPROVAL_STAGES.fetch(step)
+    attributes = { flag => true, timestamp => Time.current }
+    if step == :accounting && [29, 47].include?(actor.id)
+      attributes[:shaghayegh_confirm] = true
+    end
+    update!(attributes)
+  end
 
-  scope :not_confirmed_by_coo, -> {
-    where(coo_confirm: [nil, false])
-    .where(rejected_at: [nil, false])
+  # Keep old rejection codes intact (COO / CEO) for existing records and map their
+  # displayed names to the new roles, using an unambiguous code for new rejections.
+  def rejection_label
+    { "COO" => "CEO", "CEO" => "VC", "CEO_NEW" => "CEO", "VC" => "VC" }
+      .fetch(reject_by, reject_by)
+  end
 
-  }
+  def rejection_code_for(step)
+    step == :ceo ? "CEO_NEW" : APPROVAL_STAGES.fetch(step).last
+  end
 
-  scope :not_confirmed_by_accounting, -> {
-    where(accounting_confirm: [nil, false])
-    .where(department_confirm: true)
-    .where(coo_confirm: true)
-    .where(rejected_at: [nil, false])
+  def self.confirmation_queue_for(actor)
+    return none unless actor
+    base = where(rejected_at: nil, status: ["wait for confirm", nil])
+    ids = none
+    manager_roles = actor.payment_order_manager_roles
+    if manager_roles.any?
+      department = base.where(department_confirm: [nil, false])
+        .where(user_id: User.where(role: manager_roles).select(:id))
+      ids = ids.or(department)
+    end
+    department_ready = base.where(department_confirm: true)
+    if actor.payment_order_accounting_approver?
+      ids = ids.or(department_ready.where(accounting_confirm: [nil, false]))
+    end
+    accounting_ready = department_ready.where(accounting_confirm: true)
+    if actor.ceo?
+      ids = ids.or(accounting_ready.where(coo_confirm: [nil, false]))
+    end
+    ceo_ready = accounting_ready.where(coo_confirm: true)
+    ids = ids.or(ceo_ready.where(ceo_confirm: [nil, false])) if actor.vc?
+    ids = ids.or(ceo_ready.where(cob_confirm: [nil, false])) if actor.cob?
+    car_payment_visible_scope(actor).where(id: ids.select(:id))
+  end
 
-  }
+  def modifiable_by?(actor)
+    actor && car_payment_visible_to?(actor) && !coo_confirm? &&
+      (actor == user || actor.ceo?)
+  end
+
+  def accounting_manageable_by?(actor)
+    actor && car_payment_visible_to?(actor) && (actor.accounting? || actor.admin?) &&
+      !rejected_at && status != "rejected" && approval_complete?
+  end
+
+  def deliverable_by?(actor)
+    actor && car_payment_visible_to?(actor) && status == "wait for delivery" &&
+      approval_complete? && receipt.attached? && !rejected_at &&
+      (actor == user || actor.ceo?)
+  end
 
   scope :by_month, ->(selected_date) {
     where(created_at: selected_date.beginning_of_month..selected_date.end_of_month) if selected_date.present?
@@ -171,7 +241,7 @@ end
 
   def set_status
     if !rejected_at
-      if !cob_confirm || !ceo_confirm
+      if !approval_complete?
         self.status = "wait for confirm"
       else
         if !receipt.attached?
@@ -202,9 +272,9 @@ end
     attributes = [
       "reference", "amount", "from", "to", "receiver", "receiver_account", "details",
       "exchange_rate", "exchange_amount", "have_factor", "inserted", "payment_type",
-      "department_confirm", "accounting_confirm", "ceo_confirm", "status", "currency",
-      "created_at", "is_rahkarsazan", "coo_confirm", "delivery_confirm", "ceo_confirmed_at",
-      "coo_confirmed_at", "department_confirmed_at", "accounting_confirmed_at", "delivered_at",
+      "department_confirm", "accounting_confirm", "vc_confirm", "status", "currency",
+      "created_at", "is_rahkarsazan", "ceo_confirm", "delivery_confirm", "vc_confirmed_at",
+      "ceo_confirmed_at", "department_confirmed_at", "accounting_confirmed_at", "delivered_at",
       "reject_by", "rejected_at", "bank", "hamed_confirm", "hamed_confirmed_at",
       "shaghayegh_confirm", "cob_confirm", "cob_confirmed_at", 
       "project", "supplier_ci", "supplier_pi", "inventory", "booking", "user"
@@ -241,7 +311,7 @@ end
           payment_order.department_confirmed_at,
           payment_order.accounting_confirmed_at,
           payment_order.delivered_at,
-          payment_order.reject_by,
+          payment_order.rejection_label,
           payment_order.rejected_at,
           payment_order.bank&.name,
           payment_order.hamed_confirm,
@@ -271,7 +341,7 @@ end
   def handle_secret_confirmations
     return unless mahramane?
 
-    # Ensure all required confirmations are set to true
+    # Preserve existing Secret-order exception: Manager, Accounting and CEO are automatic.
     self.coo_confirm = true
     self.department_confirm = true
     self.accounting_confirm = true

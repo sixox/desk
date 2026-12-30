@@ -13,7 +13,7 @@
       <% if controller_name == 'payment_orders' %>
         class="<%= case payment_order.user_role
              when 'accounting' then 'table-warning'
-             when 'procurement' then 'table-success'
+             when 'procurement', 'ceo' then 'table-success'
              when 'sales' then 'table-info'
              else ''
              end %>"

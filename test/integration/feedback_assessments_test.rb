@@ -6,7 +6,7 @@ class FeedbackAssessmentsTest < ActionDispatch::IntegrationTest
   include Rails.application.routes.url_helpers
   def setup
     @hr=make_user(first_name:"مریم", last_name:"احمدی",role:"hr",is_manager:true)
-    @proc=make_user(first_name:"علی",last_name:"رضایی",role:"procurement",is_manager:true)
+    @proc=make_user(first_name:"علی",last_name:"رضایی",role:"ceo",is_manager:false)
     @filler=make_user(first_name:"سارا",last_name:"محمدی",role:"sales")
     @subject=make_user(first_name:"محسن",last_name:"دهقانی",role:"sales")
     @other=make_user(first_name:"سینا",last_name:"کاظمی",role:"hr",is_manager:false)

@@ -62,9 +62,9 @@
       <div class="d-flex justify-content-end mt-4">
         <% can_edit =
             (@candidate_evaluation.department == "HR"        && current_user.role == "hr") ||
-            (@candidate_evaluation.department == "CEO"       && current_user.role == "ceo") ||
+            (@candidate_evaluation.department == "CEO"       && (current_user.vc? || current_user.ceo?)) ||
             (@candidate_evaluation.department == "Accounting"&& current_user.role == "accounting") ||
-            (@candidate_evaluation.department == "Other"     && %w[hr ceo].include?(current_user.role)) %>
+            (@candidate_evaluation.department == "Other"     && (%w[hr vc].include?(current_user.role) || (current_user.ceo? && @candidate.role == "procurement"))) %>
 
         <% if can_edit %>
           <%= link_to edit_candidate_candidate_evaluation_path(@candidate, department: @candidate_evaluation.department),

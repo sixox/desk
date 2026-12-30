@@ -102,7 +102,7 @@ class HomeController < ApplicationController
 
     #accounting tables start
     latest_payment_orders = PaymentOrder.all
-    unless current_user.procurement? && current_user.is_manager
+    unless current_user.ceo?
       latest_payment_orders = latest_payment_orders.where.not(mahramane: true)
     end
     @latest_payment_orders = latest_payment_orders
@@ -252,7 +252,7 @@ load_project_dashboard
     @cargo = CargoSnapshot.atlas unless @previous_cars_overview
 
     if !@previous_cars_overview && current_user.car_access? &&
-       (current_user.is_manager || current_user.ceo? || current_user.cob? || current_user.admin?)
+       (current_user.is_manager || current_user.ceo? || current_user.vc? || current_user.cob? || current_user.admin?)
       snapshot = CarImportRecord.snapshot
       @fleet = FleetBrief.new(snapshot: snapshot, imported_at: CarImportRecord.last_import_at(snapshot))
     end

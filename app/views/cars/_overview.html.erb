@@ -167,7 +167,7 @@ chart_background = segments.empty? ? '#e9edf3' : "conic-gradient(#{segments.join
           </small>
           <% end %>
 
-          <% if current_user.id == 15 %>
+          <% if current_user.payment_order_confirmation_access? %>
           <%= link_to 'Need My Confirmation →',
           confirmable_payment_orders_path,
           class: 'carops-button mt-2' %>

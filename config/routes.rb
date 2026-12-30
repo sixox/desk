@@ -134,14 +134,10 @@ Rails.application.routes.draw do
   resources :payment_orders do
     member do
       patch "confirm", to: "payment_orders#confirm"
-      get "confirm", to: "payment_orders#confirm"
       patch "delivered", to: "payment_orders#delivered"
-      get "delivered", to: "payment_orders#delivered"
       patch "reject", to: "payment_orders#reject"
-      get "reject", to: "payment_orders#reject"
       patch "hamed_confirm", to: "payment_orders#hamed_confirm"
       patch :toggle_announce
-      get :toggle_announce
 
     end
     collection do
@@ -196,9 +192,7 @@ Rails.application.routes.draw do
   resources :transfers do
     member do
       patch "confirm", to: "transfers#confirm"
-      get "confirm", to: "transfers#confirm"
       patch "reject", to: "transfers#reject"
-      get "reject", to: "transfers#reject"
     end
   end
   resources :deposits

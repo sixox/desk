@@ -5,5 +5,11 @@ class Transfer < ApplicationRecord
     has_one_attached :document
 
 
+  # Preserve the transfer's original two-step flow under the new role names.
+  def confirmable_by?(actor)
+    return false unless actor && !confirmed? && !rejected?
+    (actor.ceo? && !coo_confirmed?) || (actor.vc? && coo_confirmed?)
+  end
+
 	validates :withdraw_amount, :deposited_amount, presence: true
 end

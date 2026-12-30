@@ -4,7 +4,7 @@
   swift = ci.swift
   can_manage_ci = user_signed_in? && (
     current_user.sales? || current_user.logistics? || current_user.admin? ||
-    (current_user.is_manager && current_user.procurement?) || current_user.ceo? || current_user.cob?
+    current_user.ceo? || current_user.vc? || current_user.cob?
   )
   payment_state, payment_label = if swift.blank?
     ["unpaid", "No SWIFT"]

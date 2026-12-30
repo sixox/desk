@@ -33,9 +33,9 @@
        <% dept_eval = evals.find { |e| e.department == dept_key } %>
 
        <% hr_or_admin         = (current_user&.role == "hr") || (current_user&.role == "admin") %>
-       <% ceo_allowed         = (current_user&.role == "ceo") || (current_user&.is_manager && current_user&.role == "procurement") || hr_or_admin %>
+       <% ceo_allowed         = (current_user&.role == "vc") || current_user&.ceo? || hr_or_admin %>
        <% accounting_allowed  = ((current_user&.role == "accounting") && candidate.role.to_s == "accounting") || hr_or_admin %>
-       <% other_allowed       = ((current_user&.role.to_s == candidate.role.to_s) && current_user&.is_manager) || hr_or_admin %>
+       <% other_allowed       = (current_user.ceo? && candidate.role == 'procurement') || ((current_user&.role.to_s == candidate.role.to_s) && current_user&.is_manager) || hr_or_admin %>
 
        <tr>
         <td>

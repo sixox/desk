@@ -12,8 +12,7 @@ class PaymentOrdersController < ApplicationController
 		if params[:start_date].present? && params[:end_date].present?
 			start_date = Date.parse(params[:start_date])
 			end_date = Date.parse(params[:end_date]).end_of_day
-			payment_orders = PaymentOrder.where(created_at: start_date..end_date)
-			payment_orders = payment_orders.where.not(mahramane: true) unless current_user.is_manager
+			payment_orders = PaymentOrder.car_payment_visible_scope(current_user).where(created_at: start_date..end_date)
 
 			if payment_orders.exists?
 				csv_data = payment_orders.to_csv
@@ -39,7 +38,7 @@ class PaymentOrdersController < ApplicationController
 	  # Initialize Ransack search object with parameters from the view
 	  @q = PaymentOrder.ransack(params[:q])
 
-	  if (cu.is_manager && cu.procurement?) || cu.admin? || cu.accounting? || cu.ceo? || cu.cob?
+	  if cu.ceo? || cu.admin? || cu.accounting? || cu.vc? || cu.cob?
 	  	@payment_orders = apply_directory_search(@q.result).order(created_at: :desc).page(params[:page]).per(6)
 	  	
 elsif cu.logistics?
@@ -71,34 +70,22 @@ end
 
 
 	def edit
+    return head :forbidden unless @payment_order.modifiable_by?(current_user) || (current_user.admin? && @payment_order.car_payment_visible_to?(current_user))
 	end
 
-	def reject
-		if current_user.ceo?
-			ro = "CEO"
-		elsif current_user.procurement?
-			ro = "COO"
-		elsif current_user.accounting?
-			ro = "Accounting"
-		elsif current_user.cob?
-			ro = "COB"
-		else
-			ro = "Manager"
-		end
-		@payment_order.reject_by = ro
-		
-		@payment_order.rejected_at = Time.now
-		respond_to do |format|
-			if @payment_order.save
-				format.html { redirect_to payment_orders_path, notice: 'Payment order rejected successfully' }
-			else
-				format.html { render :show, status: :unprocessable_entity }
-				format.json { render json: @payment.errors, status: :unprocessable_entity }
-
-			end
-		end
-
-	end
+  def reject
+    @payment_order.with_lock do
+      step = @payment_order.approval_step_for(current_user)
+      return head :forbidden unless step
+      @payment_order.update!(
+        reject_by: @payment_order.rejection_code_for(step),
+        rejected_at: Time.current
+      )
+    end
+    redirect_to payment_orders_path, notice: "Payment order rejected successfully", status: :see_other
+  rescue ActiveRecord::RecordInvalid
+    render :show, status: :unprocessable_entity
+  end
 
 def hamed_confirm
   @payment_order.with_lock do
@@ -109,87 +96,26 @@ def hamed_confirm
   end
   redirect_to confirmable_payment_orders_path, notice: 'Hamed confirmation saved.', status: :see_other
 end
-	def confirm
-		link_to_action = "/payment_orders/#{params[:id]}"
-		coo = User.find(9)
-		ceo = User.find(19)
-		farzin = User.find(4)
-		accounting_users = User.where(role: 'accounting')
+  def confirm
+    @payment_order.with_lock do
+      step = @payment_order.approval_step_for(current_user)
+      return head :forbidden unless step
+      @payment_order.confirm_stage!(step, current_user)
+    end
+    redirect_to payment_orders_path, notice: "Payment order confirmed successfully", status: :see_other
+  rescue ActiveRecord::RecordInvalid
+    render :show, status: :unprocessable_entity
+  end
 
-		if current_user.ceo?
-			@payment_order.ceo_confirm = true
-			@payment_order.ceo_confirmed_at = Time.now
-			if @payment_order.user.ceo?
-				@payment_order.department_confirm = true
-				@payment_order.department_confirmed_at = Time.now
-			end
-
-
-		elsif current_user.cob?
-			@payment_order.cob_confirm = true
-			@payment_order.cob_confirmed_at = Time.now
-			if @payment_order.user.cob?
-				@payment_order.department_confirm = true
-				@payment_order.department_confirmed_at = Time.now
-			end	
-		elsif current_user.procurement?
-			@payment_order.coo_confirm = true
-			@payment_order.coo_confirmed_at = Time.now
-			if @payment_order.user.procurement?
-				@payment_order.department_confirm = true
-				@payment_order.department_confirmed_at = Time.now
-			end
-
-
-
-
-		elsif current_user.accounting?
-			@payment_order.accounting_confirm = true
-			@payment_order.accounting_confirmed_at = Time.now
-			if [29, 47].include?(current_user.id)
-				@payment_order.shaghayegh_confirm = true
-			end
-			if @payment_order.user.accounting?
-				@payment_order.department_confirm = true
-				@payment_order.department_confirmed_at = Time.now
-			end
-
-
-
-		elsif current_user.is_manager && !current_user.procurement?
-			@payment_order.department_confirm = true
-			@payment_order.department_confirmed_at = Time.now
-
-
-		end
-		
-		respond_to do |format|
-			if @payment_order.save
-				format.html { redirect_to payment_orders_path, notice: 'Payment order confirmed successfully' }
-			else
-				format.html { render :show, status: :unprocessable_entity }
-				format.json { render json: @payment.errors, status: :unprocessable_entity }
-
-			end
-		end
-	end
-
-	def delivered
-
-		@payment_order = PaymentOrder.find(params[:id])
-		@payment_order.skip_coo_confirmation_requirement = true
-
-		@payment_order.delivered_at = Time.now
-		respond_to do |format|
-			if @payment_order.update(delivery_confirm: true)
-				format.html { redirect_to payment_orders_path, notice: 'Payment order was successfully updated' }
-			else
-				format.html { render :show, status: :unprocessable_entity }
-				format.json { render json: @payment.errors, status: :unprocessable_entity }
-			end
-
-		end
-	end
+  def delivered
+    @payment_order = PaymentOrder.find(params[:id])
+    @payment_order.with_lock do
+      return head :forbidden unless @payment_order.deliverable_by?(current_user)
+      @payment_order.skip_coo_confirmation_requirement = true
+      @payment_order.update!(delivery_confirm: true, delivered_at: Time.current)
+    end
+    redirect_to payment_orders_path, notice: "Payment order was successfully updated", status: :see_other
+  end
 
 	def not_paid
 		@in_page = "notp"
@@ -198,7 +124,7 @@ end
 	  # Initialize Ransack search object
 	  @q = PaymentOrder.ransack(params[:q])
 	  
-	  if (cu.is_manager && cu.procurement?) || cu.admin? || cu.accounting? || cu.ceo? ||cu.cob?
+	  if cu.ceo? || cu.admin? || cu.accounting? || cu.vc? ||cu.cob?
 	  	@payment_orders = apply_directory_search(@q.result)
 	  	.where(status: 'wait for payment')
 	  	.order(created_at: :desc)
@@ -221,7 +147,7 @@ end
 
 	  base_query = apply_directory_search(@q.result).where(status: 'wait for confirm', reject_by: nil).order(created_at: :desc)
 
-	  if (cu.is_manager && cu.procurement?) || cu.admin? || cu.accounting? || cu.ceo? || cu.cob?
+	  if cu.ceo? || cu.admin? || cu.accounting? || cu.vc? || cu.cob?
 	  	@payment_orders = base_query.page(params[:page]).per(6)
 	  else
 	  	@payment_orders = department_payment_order_scope(base_query, cu)
@@ -237,7 +163,7 @@ end
 	  # Initialize Ransack search object
 	  @q = PaymentOrder.ransack(params[:q])
 
-	  if (cu.is_manager && cu.procurement?) || cu.admin? || cu.accounting? || cu.cob? || cu.ceo?
+	  if cu.ceo? || cu.admin? || cu.accounting? || cu.cob? || cu.vc?
 	  	@payment_orders = apply_directory_search(@q.result)
 	  	.where(status: 'delivered')
 	  	.order(created_at: :desc)
@@ -258,7 +184,7 @@ end
 	  # Initialize Ransack search object
 	  @q = PaymentOrder.ransack(params[:q])
 
-	  if (cu.is_manager && cu.procurement?) || cu.admin? || cu.cob? || cu.accounting? || cu.ceo?
+	  if cu.ceo? || cu.admin? || cu.cob? || cu.accounting? || cu.vc?
 	  	@payment_orders = apply_directory_search(@q.result)
 	  	.where(status: 'rejected')
 	  	.order(created_at: :desc)
@@ -279,7 +205,7 @@ end
 	  # Initialize Ransack search object
 	  @q = PaymentOrder.ransack(params[:q])
 
-	  if (cu.is_manager && cu.procurement?) || cu.admin? || cu.cob? || cu.accounting? || cu.ceo?
+	  if cu.ceo? || cu.admin? || cu.cob? || cu.accounting? || cu.vc?
 	  	@payment_orders = apply_directory_search(@q.result)
 	  	.where.not(status: 'delivered')
 	  	.order(created_at: :desc)
@@ -300,7 +226,7 @@ end
 	  # Initialize Ransack search object
 	  @q = PaymentOrder.ransack(params[:q])
 
-	  if (cu.is_manager && cu.procurement?) || cu.admin? || cu.cob? || cu.accounting? || cu.ceo?
+	  if cu.ceo? || cu.admin? || cu.cob? || cu.accounting? || cu.vc?
 	  	@payment_orders = apply_directory_search(@q.result)
 	  	.where(status: 'wait for delivery')
 	  	.order(created_at: :desc)
@@ -342,22 +268,7 @@ def confirmable
   cu = current_user
   @q = PaymentOrder.ransack(params[:q])
   base = apply_directory_search(@q.result)
-  ids = PaymentOrder.none
-  if cu.is_manager || [29, 47].include?(cu.id)
-    role_scope = if cu.ceo?
-      PaymentOrder.not_confirmed_by_ceo_but_by_coo_and_accounting
-    elsif cu.cob?
-      PaymentOrder.not_confirmed_by_cob_but_by_ceo_and_accounting
-    elsif cu.procurement?
-      PaymentOrder.not_confirmed_by_coo
-    elsif cu.accounting?
-      PaymentOrder.where(id: PaymentOrder.not_confirmed_by_accounting.select(:id))
-        .or(PaymentOrder.where(id: PaymentOrder.filtered_by_role_and_dep_confirm(cu).select(:id)))
-    else
-      PaymentOrder.filtered_by_role_and_dep_confirm(cu)
-    end
-    ids = PaymentOrder.where(id: role_scope.select(:id))
-  end
+  ids = PaymentOrder.where(id: PaymentOrder.confirmation_queue_for(cu).select(:id))
   if cu.id == 15
     ids = ids.or(PaymentOrder.where(id: PaymentOrder.hamed_queue_for(cu).select(:id)))
   end
@@ -367,12 +278,12 @@ def confirmable
   if cu.accounting?
     @release_requests = ReleaseRequest.where(confirmed: [false, nil]).includes(booking: { project: { pi: :customer } }).order(created_at: :desc)
   end
-  if cu.ceo?
+  if cu.vc?
     @transfers = Transfer.where(confirmed: [nil, false], rejected: [nil, false], coo_confirmed: true)
-  elsif cu.is_manager && cu.procurement?
+  elsif cu.ceo?
     @transfers = Transfer.where(confirmed: [nil, false], rejected: [nil, false], coo_confirmed: [nil, false])
   end
-  @pis = Pi.where(confirmed: [nil, false], rejected: [nil, false]) if cu.id == 19
+  @pis = Pi.where(confirmed: [nil, false], rejected: [nil, false]) if cu.vc?
   render 'index'
 end
 	def reports
@@ -456,62 +367,59 @@ end
 
 	end
 
-	def update
+  def update
+    @payment_order.with_lock do
+      actor = current_user
+      attrs = payment_order_params
+      can_edit = @payment_order.modifiable_by?(actor) ||
+        (actor.admin? && @payment_order.car_payment_visible_to?(actor))
+      can_account = @payment_order.accounting_manageable_by?(actor)
 
-		if params[:payment_order].key?(:receipt) || params[:payment_order].key?('receipt')
-			@payment_order.assign_attributes(payment_order_params)
-			@bank = @payment_order.bank
-			current_balance = @bank.account_balance.to_i
-			
-			if @payment_order.currency == @bank.currency
-		      # Scenario 1: Currencies match, proceed normally
-		      if @payment_order.exchange_amount.present?
-		      	new_amount = @bank.account_balance - @payment_order.exchange_amount
-		      	withdrawal_amount = @payment_order.exchange_amount.to_i
-		      else
-		      	new_amount = @bank.account_balance - @payment_order.amount.to_f
-		      	withdrawal_amount = @payment_order.amount.to_i
-		      end
-		  elsif @payment_order.currency != @bank.currency && (@payment_order.exchange_amount.present? || params[:payment_order][:exchange_amount].present?)
-		      # Scenario 2: Currencies don't match, but exchange_amount is provided
-		      if @payment_order.valid?
-		      	@payment_order.save
-		      	new_amount = @bank.account_balance - @payment_order.exchange_amount.to_f
-		      	withdrawal_amount = @payment_order.exchange_amount.to_i
-		      else
-		      	render :show and return
-		      end
-		  else
-		      # Scenario 3: Currencies don't match and no exchange_amount is provided
-		      @payment_order.errors.add(:currency, "does not match with the bank's currency and no exchange amount provided")
-		      @p_mas = "does not match with the bank's currency and no exchange amount provided"
-		      render :show and return
-		  end
-		  if @bank.update(account_balance: new_amount)
-		  	transaction = @payment_order.transactions.create(
-		  		withdrawal_amount: withdrawal_amount , 
-		  		bank: @bank,
-		  		balance_before_transaction: current_balance.to_i,
-		  		balance_after_transaction: new_amount.to_i
-		  		)
-		  else
-		  	format.turbo_stream { render turbo_stream: turbo_stream.replace('remote_modal', partial: 'shared/turbo_modal', locals: { form_partial: 'payment_orders/form', modal_title: 'Edit payment_order ' })}
-		      # Handle error
-		  end
-		end
-
-		respond_to do |format|
-			if @payment_order.update(payment_order_params)
-				redirect_to @payment_order, notice: 'Payment order was successfully updated.'
-			else
-				format.turbo_stream { render turbo_stream: turbo_stream.replace('remote_modal', partial: 'shared/turbo_modal', locals: { form_partial: 'payment_orders/form', modal_title: 'Edit payment_order ' })}
-			end
-		end
-	end
-
-
+      if attrs[:receipt].present?
+        return head :forbidden unless can_account && @payment_order.status == "wait for payment"
+        # Only the accounting fields may be changed while recording a payment.
+        return head :unprocessable_entity if @payment_order.receipt.attached?
+        @payment_order.assign_attributes(attrs.slice(:exchange_rate, :exchange_amount, :bank_id, :inserted, :receipt))
+        bank = @payment_order.bank
+        unless bank
+          @payment_order.errors.add(:bank, "must be selected")
+          return render :show, status: :unprocessable_entity
+        end
+        bank.with_lock do
+          if @payment_order.currency != bank.currency && @payment_order.exchange_amount.blank?
+            @payment_order.errors.add(:currency, "does not match with the bank's currency and no exchange amount provided")
+            return render :show, status: :unprocessable_entity
+          end
+          amount = @payment_order.exchange_amount.presence || @payment_order.amount
+          balance_before = bank.account_balance
+          bank.update!(account_balance: balance_before - amount)
+          @payment_order.save!
+          @payment_order.transactions.create!(
+            withdrawal_amount: amount.to_i,
+            bank: bank,
+            balance_before_transaction: balance_before.to_i,
+            balance_after_transaction: bank.account_balance.to_i
+          )
+        end
+      elsif can_account && (attrs.keys.map(&:to_s) - %w[exchange_rate exchange_amount bank_id inserted receipt]).empty?
+        @payment_order.update!(attrs.except(:receipt))
+      elsif can_edit
+        @payment_order.update!(attrs.except(:receipt))
+      else
+        return head :forbidden
+      end
+    end
+    redirect_to @payment_order, notice: "Payment order was successfully updated.", status: :see_other
+  rescue ActiveRecord::RecordInvalid => error
+    @payment_order.errors.add(:base, error.record.errors.full_messages.to_sentence) unless error.record == @payment_order
+    respond_to do |format|
+      format.html { render :show, status: :unprocessable_entity }
+      format.turbo_stream { render turbo_stream: turbo_stream.replace('remote_modal', partial: 'shared/turbo_modal', locals: { form_partial: 'payment_orders/form', modal_title: 'Edit payment_order' }), status: :unprocessable_entity }
+    end
+  end
 
 	def toggle_announce
+    return head :forbidden unless @payment_order.accounting_manageable_by?(current_user) && @payment_order.status == 'wait for payment'
 		@payment_order.update(announce: !@payment_order.announce)
 		
 		respond_to do |format|
@@ -520,12 +428,16 @@ end
 		end
 	end
 
-	def destroy
-		respond_to do |format|
-			@payment_order.destroy
-			format.turbo_stream { render turbo_stream: turbo_stream.remove("payment_order_item_#{@payment_order.id}") }
-		end
-	end
+  def destroy
+    @payment_order.with_lock do
+      return head :forbidden unless @payment_order.modifiable_by?(current_user)
+      @payment_order.destroy!
+    end
+    respond_to do |format|
+      format.html { redirect_to payment_orders_path, notice: "Payment order deleted", status: :see_other }
+      format.turbo_stream { render turbo_stream: turbo_stream.remove("payment_order_item_#{@payment_order.id}") }
+    end
+  end
 
 
 
@@ -533,7 +445,7 @@ end
 private
 
 def department_payment_order_scope(scope, user, roles: [user.role])
-  department_user_ids = User.where(role: roles).where.not(id: 9).select(:id)
+  department_user_ids = User.where(role: roles).where.not(role: 'ceo').select(:id)
   department_scope = scope.where(user_id: department_user_ids)
 
   return department_scope unless user.id == 15
@@ -590,7 +502,7 @@ def check_car_pi_submission
   value = submitted[:car_pi_id].presence
   return if @payment_order && value.to_s == @payment_order.car_pi_id.to_s
   if @payment_order
-    permitted = @payment_order.user_id == current_user.id || current_user.admin? || (current_user.is_manager && current_user.procurement?)
+    permitted = @payment_order.user_id == current_user.id || current_user.admin? || current_user.ceo?
     return head :forbidden unless permitted && @payment_order.car_payment_visible_to?(current_user)
     return head :unprocessable_entity if @payment_order.car_pi_locked? || @payment_order.receipt.attached? || submitted.key?(:receipt)
   end
@@ -609,7 +521,7 @@ def set_form_items
 end
 
 def set_access_to_secret
-	if current_user.ceo? || current_user.cob? || current_user.admin? || (current_user.accounting? && current_user.is_manager ) || (current_user.procurement? && current_user.is_manager)
+	if current_user.vc? || current_user.cob? || current_user.admin? || (current_user.accounting? && current_user.is_manager ) || current_user.ceo?
 		@access_to_secret = true
 	end
 end
@@ -629,12 +541,9 @@ def payment_order_params
 		:have_factor,
 		:inserted,
 		:payment_type,
-		:department_confirm,
-		:accounting_confirm,
-		:ceo_confirm,
-		:status,
+
 		:currency,
-		:user_id,
+
 		:project_id,
 		:sci_id,
 		:spi_id,
@@ -642,16 +551,9 @@ def payment_order_params
 		:booking_id,
 		:is_rahkarsazan,
 		:document,
-		:coo_confirm,
-		:receipt,
-		:delivery_confirm,
-		:ceo_confirmed_at,
-		:coo_confirmed_at,
-		:department_confirmed_at,
-		:accounting_confirmed_at,
-		:delivered_at,
-		:reject_by,
-		:rejected_at,
+
+		*(action_name == 'update' ? [:receipt] : []),
+
 		:bank_id,
 		:mahramane,
     :cost_type,

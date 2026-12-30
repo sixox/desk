@@ -6,10 +6,10 @@ class SalaryAdminController < ApplicationController
     @latest_month = @months.find_by(id: params[:month_id]) || @months.first
     @rebuild_month = ShamsiMonth.order(start_at: :desc).first
 
-    return unless current_user.is_manager && @latest_month
+    return unless (current_user.is_manager || current_user.ceo?) && @latest_month
 
-    @can_review_all = ((current_user.procurement? || current_user.hr? || current_user.accounting?) &&
-      current_user.is_manager) || current_user.id == 17 || current_user.ceo? ||
+    @can_review_all = current_user.ceo? || ((current_user.hr? || current_user.accounting?) &&
+      current_user.is_manager) || current_user.id == 17 || current_user.vc? ||
       current_user.cob? || current_user.admin?
     @can_account = current_user.admin? || (current_user.accounting? && current_user.is_manager)
 

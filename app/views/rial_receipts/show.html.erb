@@ -105,7 +105,7 @@
 
             </div>
             <div class="col">
-              <small class="fw-bold">:مدیر اجرایی <br>
+              <small class="fw-bold">:مدیرعامل (CEO) <br>
                 <span>
                   <%if  User.find(9).signature.attached? %>
                   <%= image_tag User.find(9).signature, class: "signature-image" %>
@@ -118,7 +118,7 @@
             <div class="col">
               <small class="fw-bold">:مدیر واحد درخواست کننده <br>
                 <span>
-                  <%if  @manager.signature.attached? %>
+                  <%if  @manager&.signature&.attached? %>
                   <%= image_tag @manager.signature, class: "signature-image" %>
                   <% end %>
                 </span>
@@ -132,7 +132,7 @@
         <div>
           <div class="row payments text-center">
             <div class="col">
-              <small class="fw-bold">:مدیر عامل<br>
+              <small class="fw-bold">:VC<br>
                 <span>
                   <%if  User.find(19).signature.attached? %>
                   <%= image_tag User.find(19).signature, class: "signature-image" %>

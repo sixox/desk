@@ -28,15 +28,11 @@
         )
       end
 
-      confirmed =
-        before_rejection.call(
-          po.ceo_confirm?,
-          po.ceo_confirmed_at
-        ) &&
-        before_rejection.call(
-          po.cob_confirm?,
-          po.cob_confirmed_at
-        )
+      confirmed = PaymentOrder::APPROVAL_STAGES.values.all? do |column, timestamp, _|
+        before_rejection.call(po.public_send(column), po.public_send(timestamp))
+      end
+      confirmed ||= before_rejection.call(po.ceo_confirm?, po.ceo_confirmed_at) &&
+        before_rejection.call(po.cob_confirm?, po.cob_confirmed_at)
 
       paid = before_rejection.call(
         po.receipt.attached?,
@@ -126,65 +122,15 @@
         }.fetch(completed_count, "neutral")
       end
 
-    approvals = [
-      ["MGR", "Manager", po.department_confirm, po.department_confirmed_at],
-      ["COO", "COO", po.coo_confirm, po.coo_confirmed_at],
-      ["ACC", "Accounting", po.accounting_confirm, po.accounting_confirmed_at],
-      ["CEO", "CEO", po.ceo_confirm, po.ceo_confirmed_at],
-      ["COB", "COB", po.cob_confirm, po.cob_confirmed_at]
-    ]
-
+    approvals = PaymentOrder::APPROVAL_STAGES.map do |step, (column, timestamp, label)|
+      short_name = { manager: "MGR", accounting: "ACC" }.fetch(step, label)
+      [short_name, label, po.public_send(column), po.public_send(timestamp)]
+    end
     approvals = approvals.last(2) if po.mahramane?
 
-    department_pending =
-      !po.department_confirm &&
-      cu.role == po.user&.role
-
-    accounting_pending =
-      po.coo_confirm &&
-      !po.accounting_confirm
-
-    executive_ready =
-      po.department_confirm &&
-      po.coo_confirm &&
-      po.accounting_confirm
-
-    special_can_confirm =
-      [29, 47].include?(cu.id) &&
-      (accounting_pending || department_pending)
-
-    manager_can_confirm =
-      cu.is_manager && (
-        department_pending ||
-        (cu.accounting? && accounting_pending) ||
-        (
-          cu.procurement? &&
-          !po.coo_confirm &&
-          po.department_confirm
-        ) ||
-        (
-          cu.ceo? &&
-          !po.ceo_confirm &&
-          executive_ready
-        ) ||
-        (
-          cu.cob? &&
-          !po.cob_confirm &&
-          executive_ready
-        )
-      )
-
-    can_confirm =
-      !rejected &&
-      (special_can_confirm || manager_can_confirm)
-
+    can_confirm = po.confirmable_by?(cu)
     can_hamed_confirm = po.hamed_confirmable_by?(cu)
-
-    can_modify =
-      !po.coo_confirm? && (
-        cu == po.user ||
-        (cu.is_manager && cu.procurement?)
-      )
+    can_modify = po.modifiable_by?(cu)
 
     classes = [
       "po-ledger",
@@ -597,7 +543,7 @@
 
         <span>
 
-          by <b><%= po.reject_by.presence || "Unknown" %></b>
+          by <b><%= po.rejection_label.presence || "Unknown" %></b>
 
         </span>
 
@@ -687,7 +633,7 @@
           role_rejected =
             rejected &&
             rejected_stage&.dig(:name) == "Confirmation" &&
-            po.reject_by.to_s.casecmp(role).zero?
+            po.rejection_label.to_s.casecmp(role).zero?
 
           approval_state =
             if role_rejected

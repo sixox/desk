@@ -309,11 +309,11 @@ class BanksController < ApplicationController
 
   def set_access_to_secret
     @access_to_secret =
-      current_user.ceo? ||
+      current_user.vc? ||
       current_user.cob? ||
       current_user.admin? ||
       (current_user.accounting? && current_user.is_manager) ||
-      (current_user.procurement? && current_user.is_manager)
+      current_user.ceo?
   end
 
   def set_bank

@@ -26,66 +26,53 @@ class TransfersController < ApplicationController
     end
   end
 
-def confirm
-  if current_user.ceo?
-    @transfer.confirmed = true
-    @transfer.confirmed_at = Time.now
+  def confirm
+    @transfer.with_lock do
+      return head :forbidden unless @transfer.confirmable_by?(current_user)
+      if current_user.vc?
+        @transfer.confirmed = true
+        @transfer.confirmed_at = Time.current
 
-    if @transfer.valid?
-      ActiveRecord::Base.transaction do
-        # Update bank balances
-        @transfer.withdraw_from_bank.decrement!(:account_balance, @transfer.withdraw_amount)
-        @transfer.deposited_to_bank.increment!(:account_balance, @transfer.deposited_amount)
+        if @transfer.valid?
+          @transfer.withdraw_from_bank.decrement!(:account_balance, @transfer.withdraw_amount)
+          @transfer.deposited_to_bank.increment!(:account_balance, @transfer.deposited_amount)
+          @transfer.save!
 
-        # Save the transfer
-        @transfer.save!
-
-        # Create transaction for the withdrawal bank
-        @transfer.transactions.create!(
-          withdrawal_amount: @transfer.withdraw_amount,
-          bank: @transfer.withdraw_from_bank,
-          balance_before_transaction: @transfer.withdraw_from_bank.account_balance.to_i + @transfer.withdraw_amount.to_i,
-          balance_after_transaction: @transfer.withdraw_from_bank.account_balance.to_i
-                )
-
-        # Create transaction for the deposit bank
-        @transfer.transactions.create!(
-          deposit_amount: @transfer.deposited_amount,
-          bank: @transfer.deposited_to_bank,
-          balance_before_transaction: @transfer.deposited_to_bank.account_balance.to_i - @transfer.deposited_amount.to_i,
-          balance_after_transaction: @transfer.deposited_to_bank.account_balance.to_i  
-              )
+          @transfer.transactions.create!(
+            withdrawal_amount: @transfer.withdraw_amount,
+            bank: @transfer.withdraw_from_bank,
+            balance_before_transaction: @transfer.withdraw_from_bank.account_balance.to_i + @transfer.withdraw_amount.to_i,
+            balance_after_transaction: @transfer.withdraw_from_bank.account_balance.to_i
+          )
+          @transfer.transactions.create!(
+            deposit_amount: @transfer.deposited_amount,
+            bank: @transfer.deposited_to_bank,
+            balance_before_transaction: @transfer.deposited_to_bank.account_balance.to_i - @transfer.deposited_amount.to_i,
+            balance_after_transaction: @transfer.deposited_to_bank.account_balance.to_i
+          )
+        else
+          @banks = Bank.all
+          return render :new, status: :unprocessable_entity
+        end
+      else
+        @transfer.update!(coo_confirmed: true, coo_confirmed_at: Time.current)
       end
-
-      redirect_to banks_path, notice: 'Transfer confirmed successfully'
-    else
-      render :new
     end
-  else
-    @transfer.coo_confirmed = true
-    @transfer.coo_confirmed_at = Time.now
-    if @transfer.save
-      redirect_to banks_path, notice: 'Transfer confirmed successfully'
-    else
-      render :new
-    end
+    redirect_to banks_path, notice: "Transfer confirmed successfully", status: :see_other
+  rescue ActiveRecord::RecordInvalid
+    @banks = Bank.all
+    render :new, status: :unprocessable_entity
   end
 
-end
-
-
   def reject
-    @transfer.rejected = true
-    @transfer.rejected_at = Time.now
-    respond_to do |format|
-      if @transfer.save
-        format.html { redirect_to banks_path, notice: 'Transfer was rejected successfully' }
-      else
-        render :new
-      end
-
+    @transfer.with_lock do
+      return head :forbidden unless @transfer.confirmable_by?(current_user)
+      @transfer.update!(rejected: true, rejected_at: Time.current)
     end
-
+    redirect_to banks_path, notice: "Transfer was rejected successfully", status: :see_other
+  rescue ActiveRecord::RecordInvalid
+    @banks = Bank.all
+    render :new, status: :unprocessable_entity
   end
 
   private

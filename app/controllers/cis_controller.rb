@@ -207,8 +207,8 @@ class CisController < ApplicationController
     current_user.sales? ||
       current_user.logistics? ||
       current_user.admin? ||
-      (current_user.is_manager && current_user.procurement?) ||
       current_user.ceo? ||
+      current_user.vc? ||
       current_user.cob?
   end
 

@@ -178,7 +178,7 @@ suppliers = @project_pis.filter_map { |r| r.fields['Supplier'].presence }.uniq
         <td><%= po.car_pi&.external_key %><% if po.car_pi && !po.car_pi.active? %><div class="small text-muted">Archived</div><% end %></td>
         <td class="text-nowrap fw-bold"><%= number_with_delimiter(po.amount) %> <small><%= po.currency.to_s.upcase %></small></td>
         <td><strong><%= po.user&.name || '—' %></strong><div class="small text-muted"><%= po.receiver.presence || '—' %></div></td>
-        <td><strong style="color:<%= color %>;"><%= label %></strong><% if rejected %><div class="small"><%= po.reject_by.presence || 'Unknown' %> · <%= po.rejected_at&.strftime('%d %b %y, %H:%M') %></div><% end %></td>
+        <td><strong style="color:<%= color %>;"><%= label %></strong><% if rejected %><div class="small"><%= po.rejection_label.presence || 'Unknown' %> · <%= po.rejected_at&.strftime('%d %b %y, %H:%M') %></div><% end %></td>
         <td class="text-nowrap">
 
   <% if po.paid_at.present? %>

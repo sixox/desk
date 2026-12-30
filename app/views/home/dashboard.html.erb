@@ -23,7 +23,7 @@
 <%= render "cargo_atlas/dashboard", atlas: @cargo, embedded: true %>
 
 
-<% if current_user.car_access? && (current_user.is_manager || current_user.ceo? || current_user.cob? || current_user.admin?) %>
+<% if current_user.car_access? && (current_user.is_manager || current_user.ceo? || current_user.vc? || current_user.cob? || current_user.admin?) %>
   <%= render "fleet_brief/dashboard",
       fleet: @fleet,
       embedded: true,

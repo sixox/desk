@@ -56,7 +56,7 @@ class ApplicationController < ActionController::Base
 
     @count_not_confirmed_vacations ||= Vacation
       .joins(:user)
-      .where(users: { role: current_user.role }, confirm: [nil, false])
+      .where(users: { role: current_user.ceo? ? %w[procurement ceo] : current_user.role }, confirm: [nil, false])
       .count
   end
 end

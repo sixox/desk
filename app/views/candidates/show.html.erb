@@ -6,9 +6,9 @@
   </div>
 
   <% can_hr     = current_user&.role == "hr"  || current_user&.role == "admin" %>
-  <% can_ceo    = current_user&.role == "ceo" || (current_user&.is_manager && current_user&.role == "procurement") || current_user&.role == "admin" %>
+  <% can_ceo    = current_user&.role == "vc" || current_user&.ceo? || current_user&.role == "admin" %>
   <% can_acct   = (current_user&.role == "accounting" && @candidate.role.to_s.downcase == "accounting") || current_user&.role == "admin" || current_user&.role == "hr" %>
-  <% can_other  = ((current_user&.role.to_s.downcase == @candidate.role.to_s.downcase) && current_user&.is_manager) || current_user&.role == "admin" || current_user&.role == "hr" %>
+  <% can_other  = (current_user.ceo? && @candidate.role == 'procurement') || ((current_user&.role.to_s.downcase == @candidate.role.to_s.downcase) && current_user&.is_manager) || current_user&.role == "admin" || current_user&.role == "hr" %>
 
   <% @dept_key, @dept_label =
       if @candidate.role.to_s.downcase == "accounting"

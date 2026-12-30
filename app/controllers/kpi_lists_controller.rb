@@ -31,13 +31,13 @@ class KpiListsController < ApplicationController
 
     if current_user.is_manager && current_user.admin?
       @kpi_list.department = "IT"
-    elsif current_user.is_manager && current_user.procurement?
+    elsif current_user.ceo?
       @kpi_list.department = "COO"
     elsif current_user.id == 10
       @kpi_list.department = "Logestic"
     elsif current_user.id == 17
       @kpi_list.department = "Strategy & Dev"
-    elsif current_user.is_manager && current_user.ceo?
+    elsif current_user.is_manager && current_user.vc?
       @kpi_list.department = "Board of Directors"
     else
       @kpi_list.department = current_user.role

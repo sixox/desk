@@ -21,13 +21,13 @@ class MembersController < ApplicationController
     @fillers_grouped = fillers_grouped_by_year_and_period(@user)
 
     @kpi_lists =
-      if @user.procurement? && @user.is_manager?
+      if @user.ceo?
         KpiList.where(department: "COO")
       elsif @user.admin?
         KpiList.where(department: "IT")
       elsif [10, 16, 31].include?(@user.id)
         KpiList.where(department: "logestic")
-      elsif @user.ceo?
+      elsif @user.vc?
         KpiList.where(department: "Board of Directors")
       elsif @user.id == 17
         KpiList.where(department: "Strategy & Dev")

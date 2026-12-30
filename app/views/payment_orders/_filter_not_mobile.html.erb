@@ -1,11 +1,7 @@
 <%
   cu = current_user
 
-  can_access_confirmable =
-    cu.is_manager ||
-    cu.accounting? ||
-    cu.ceo? ||
-    [19, 29, 47].include?(cu.id)
+  can_access_confirmable = cu.payment_order_confirmation_access?
 
   if @in_page == "mine"
 

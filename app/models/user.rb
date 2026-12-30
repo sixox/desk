@@ -117,6 +117,7 @@ class User < ApplicationRecord
     marketing: 'marketing',
     sales: 'sales',
     ceo: 'ceo',
+    vc: 'vc',
     hr: 'hr',
     procurement: 'procurement',
     exchange: 'exchange',
@@ -140,6 +141,7 @@ class User < ApplicationRecord
     'Operation Manager',
     'HR',
     'CEO',
+    'VC',
     'general',
     'sales',
     'masoud',
@@ -152,7 +154,38 @@ class User < ApplicationRecord
     { id: 3, name: 'صفار محمدی' }
   ].freeze
 
-  scope :managers_for_role, ->(role) { where(role: role, is_manager: true) }
+  # CEO inherits ordinary Procurement access without changing the Procurement role.
+  def procurement_access?
+    procurement? || ceo?
+  end
+
+  # Used for departmental approval/queues after the old Procurement manager moves to CEO.
+  def payment_order_manager_roles
+    return %w[procurement ceo] if ceo?
+    return [role] if is_manager? || vc? || cob? || payment_order_accounting_approver?
+
+    []
+  end
+
+  def payment_order_accounting_approver?
+    accounting? && (is_manager? || [29, 47].include?(id))
+  end
+
+  def payment_order_confirmation_access?
+    is_manager? || ceo? || vc? || cob? || accounting? || id == 15
+  end
+
+  scope :managers_for_role, ->(role) {
+    if %w[procurement ceo].include?(role.to_s)
+      where(role: 'ceo')
+    else
+      where(role: role, is_manager: true)
+    end
+  }
+
+  def can_review_quarterly_evaluation?(subject)
+    ceo? || (vc? && subject.ceo?) || (id == 17 && subject.id == 8)
+  end
 
 
 

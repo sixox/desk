@@ -61,8 +61,8 @@ class CandidateEvaluationsController < ApplicationController
     when "HR"
       head :forbidden unless current_user.role == "hr" || current_user.role == "admin"
     when "CEO"
-      head :forbidden unless current_user.role == "ceo" || current_user.role == "admin" ||
-                            (current_user.is_manager && current_user.role == "procurement")
+      head :forbidden unless current_user.role == "vc" || current_user.role == "admin" ||
+                            current_user.ceo?
     when "Accounting"
       head :forbidden unless current_user.role == "accounting" || current_user.role == "admin"
       if @candidate.role != "accounting"
@@ -72,8 +72,9 @@ class CandidateEvaluationsController < ApplicationController
       if @candidate.role == "accounting"
         redirect_to candidates_path, alert: "این فرم برای کاندیدای غیرحسابداری است." and return
       end
-      head :forbidden unless %w[hr ceo admin].include?(current_user.role) ||
-                            (current_user.is_manager && current_user.role == @candidate.role)
+      head :forbidden unless %w[hr vc admin].include?(current_user.role) ||
+                            (current_user.is_manager && current_user.role == @candidate.role) ||
+                            (current_user.ceo? && @candidate.role == 'procurement')
     end
   end
 

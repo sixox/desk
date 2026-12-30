@@ -117,11 +117,13 @@ class QuarterlyEvaluationsController < ApplicationController
 
   def review
     @evaluation = QuarterlyEvaluation.find(params[:id])
+    return head :forbidden unless current_user.can_review_quarterly_evaluation?(@evaluation.user)
     @kpi_list = @evaluation.kpi_list
   end
 
   def submit_review
     @evaluation = QuarterlyEvaluation.find(params[:id])
+    return head :forbidden unless current_user.can_review_quarterly_evaluation?(@evaluation.user)
     @evaluation.review_mode = true
 
     if @evaluation.update(review_params)

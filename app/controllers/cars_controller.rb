@@ -193,12 +193,12 @@ class CarsController < ApplicationController
   def visible_payment_orders
     cu = current_user
     base = PaymentOrder.car_payment_visible_scope(cu)
-    return base if cu.admin? || cu.ceo? || cu.cob? || cu.accounting? || (cu.is_manager && cu.procurement?)
+    return base if cu.admin? || cu.vc? || cu.cob? || cu.accounting? || cu.ceo?
 
     role_ids = if cu.logistics?
-      PaymentOrder.joins(:user).where(users: {role: %w[sales procurement logistics]}).where.not(user_id: 9).select(:id)
+      PaymentOrder.joins(:user).where(users: {role: %w[sales procurement logistics]}).select(:id)
     else
-      PaymentOrder.filtered_by_role(cu).where.not(user_id: 9).select(:id)
+      PaymentOrder.filtered_by_role(cu).select(:id)
     end
     result = base.where(id: role_ids).or(base.where(user_id: cu.id))
     result = result.or(base.where.not(car_pi_id: nil)) if cu.id == 15

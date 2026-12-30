@@ -5,73 +5,10 @@
   can_view_payment_order =
     user_signed_in? && po.car_payment_visible_to?(cu)
 
-  designated_user_can_confirm =
-    user_signed_in? &&
-    [29, 47].include?(cu.id) &&
-    !po.rejected_at &&
-    (
-      (po.coo_confirm && !po.accounting_confirm) ||
-      (
-        !po.department_confirm &&
-        cu.role == po.user.role
-      )
-    )
-
-  manager_can_confirm =
-    user_signed_in? &&
-    cu.is_manager &&
-    !po.rejected_at &&
-    (
-      (
-        cu.ceo? &&
-        !po.ceo_confirm &&
-        po.coo_confirm &&
-        po.accounting_confirm &&
-        po.department_confirm
-      ) ||
-      (
-        cu.accounting? &&
-        !po.accounting_confirm &&
-        po.coo_confirm
-      ) ||
-      (
-        cu.procurement? &&
-        !po.coo_confirm &&
-        po.department_confirm
-      ) ||
-      (
-        !po.department_confirm &&
-        cu.role == po.user.role
-      ) ||
-      (
-        cu.cob? &&
-        !po.cob_confirm &&
-        po.coo_confirm &&
-        po.accounting_confirm &&
-        po.department_confirm
-      )
-    )
-
-  can_confirm =
-    designated_user_can_confirm ||
-    manager_can_confirm
-
-  can_hamed_confirm =
-    po.hamed_confirmable_by?(cu)
-
-  can_mark_delivered =
-    user_signed_in? &&
-    po.status == "wait for delivery" &&
-    (
-      (cu.is_manager && cu.procurement?) ||
-      cu == po.user
-    )
-
-  can_manage_accounting =
-    user_signed_in? &&
-    (cu.accounting? || cu.admin?) &&
-    po.cob_confirm.present? &&
-    po.ceo_confirm.present?
+  can_confirm = user_signed_in? && po.confirmable_by?(cu)
+  can_hamed_confirm = po.hamed_confirmable_by?(cu)
+  can_mark_delivered = user_signed_in? && po.deliverable_by?(cu)
+  can_manage_accounting = user_signed_in? && po.accounting_manageable_by?(cu)
 
   has_actions =
     can_confirm ||

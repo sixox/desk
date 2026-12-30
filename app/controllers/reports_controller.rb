@@ -4,12 +4,14 @@ class ReportsController < ApplicationController
 
   # GET /reports
   def index
-    if current_user.ceo? || current_user.admin? || current_user.cob? || current_user.id == 18
+    if current_user.vc? || current_user.admin? || current_user.cob? || current_user.id == 18
       # Show all reports for privileged roles
       @reports = Report.all.order(created_at: :desc)
     elsif current_user.accounting?
       # Include reports from both accounting and procurement roles
-      @reports = Report.by_user_role([current_user.role, 'procurement']).order(created_at: :desc)
+      @reports = Report.by_user_role([current_user.role, 'procurement', 'ceo']).order(created_at: :desc)
+    elsif current_user.ceo?
+      @reports = Report.by_user_role(%w[procurement ceo]).order(created_at: :desc)
     else
       # Default behavior for other roles
       @reports = Report.by_user_role(current_user.role).order(created_at: :desc)

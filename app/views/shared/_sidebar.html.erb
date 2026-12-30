@@ -180,7 +180,7 @@
       class="list-unstyled navbar__sub-list js-sub-list"
       style="<%= 'display: block;' if procurement_active %>">
 
-      <% if current_user.procurement? || current_user.logistics? %>
+      <% if current_user.procurement_access? || current_user.logistics? %>
       <li>
         <%= link_to new_ballance_path,
         data: {
@@ -195,11 +195,11 @@
       <li><%= link_to "Inventories", ballances_path, class: ("active" if controller_name == "ballances"), data: { action: "click->cooladmin-sidebar#closeOnMobile" } %></li>
       <li><%= link_to "Pricing", prices_path, class: ("active" if controller_name == "prices"), data: { action: "click->cooladmin-sidebar#closeOnMobile" } %></li>
 
-      <% if current_user.procurement? || current_user.logistics? %>
+      <% if current_user.procurement_access? || current_user.logistics? %>
       <li><%= link_to "Suppliers", suppliers_path, data: { action: "click->cooladmin-sidebar#closeOnMobile" } %></li>
       <li><%= link_to "Reports", reports_path, data: { action: "click->cooladmin-sidebar#closeOnMobile" } %></li>
 
-      <% if current_user.is_manager %>
+      <% if current_user.is_manager || current_user.ceo? %>
       <li>
         <%= link_to "Procurement Dashboard",
         "http://37.221.21.214:8585/Reports/powerbi/1.2.1?rs:Embed=true",
@@ -226,8 +226,8 @@
   class="list-unstyled navbar__sub-list js-sub-list"
   style="<%= 'display: block;' if accounting_active %>">
 
-  <% if current_user.ceo? || current_user.accounting? || current_user.cob? ||
-    (current_user.procurement? && current_user.is_manager) %>
+  <% if current_user.vc? || current_user.accounting? || current_user.cob? ||
+    current_user.ceo? %>
     <li><%= link_to "Banks", banks_path, data: { action: "click->cooladmin-sidebar#closeOnMobile" } %></li>
     <li><%= link_to "Swifts", swifts_path, data: { action: "click->cooladmin-sidebar#closeOnMobile" } %></li>
     <% end %>
@@ -243,14 +243,14 @@
     <% end %>
 
 <li><%= link_to "Payment Orders", payment_orders_path, data: { action: "click->cooladmin-sidebar#closeOnMobile" } %></li>
-<% if current_user.id == 15 %>
+<% if current_user.payment_order_confirmation_access? %>
   <li><%= link_to "Need My Confirmation", confirmable_payment_orders_path, data: { action: "click->cooladmin-sidebar#closeOnMobile" } %></li>
 <% end %>
   </ul>
 </li>
 
 <!-- Management -->
-<% if current_user.ceo? || current_user.admin? || current_user.cob? || current_user.id == 18 %>
+<% if current_user.vc? || current_user.admin? || current_user.cob? || current_user.id == 18 %>
 <li class="has-sub <%= 'active open' if controller_name == 'reports' %>">
   <a
   href="#"
@@ -314,7 +314,7 @@ style="<%= 'display: block;' if hr_active %>">
 
 <li><%= link_to "Candidates", candidates_path, data: { action: "click->cooladmin-sidebar#closeOnMobile" } %></li>
 
-<% if current_user.is_manager || current_user.id == 10 %>
+<% if current_user.is_manager || current_user.ceo? || current_user.id == 10 %>
 <li><%= link_to "Vacations", managment_vacations_path, data: { action: "click->cooladmin-sidebar#closeOnMobile" } %></li>
 <% end %>
 
@@ -322,7 +322,7 @@ style="<%= 'display: block;' if hr_active %>">
 <li><%= link_to "Reports", reports_path, data: { action: "click->cooladmin-sidebar#closeOnMobile" } %></li>
 <% end %>
 
-<% if current_user.admin? || current_user.is_manager %>
+<% if current_user.admin? || current_user.is_manager || current_user.ceo? %>
 <li><%= link_to "Payroll Admin Panel", salary_admin_path, data: { action: "click->cooladmin-sidebar#closeOnMobile" } %></li>
 <% end %>
 </ul>

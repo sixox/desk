@@ -289,7 +289,7 @@
 
             <div class="po-special-item__side">
 
-              <% if !transfer.confirmed && !transfer.rejected %>
+              <% if transfer.confirmable_by?(current_user) %>
 
                 <%= link_to confirm_transfer_path(transfer),
                   data: {
